@@ -1,0 +1,394 @@
+/**
+ * OFFLINE TESTS FOR THE SETUP SCRIPT (step 2)
+ *
+ * What this does: runs the real files in apps_script/ against a small pretend Google
+ * Sheet (a "mock") inside plain Node, and checks the result against the CSV files.
+ * Why: we cannot run Apps Script from this computer, so this proves the logic before
+ * you try it in Google Sheets. It is NOT a replacement for running it in a real Sheet.
+ * The pretend Sheet copies two real Google habits on purpose: it turns text that looks
+ * like a date or a number into a real date or number (unless the cell is plain text),
+ * and it refuses setValues with the wrong size.
+ *
+ * Run:  node tests/test_setup.js      (uses only Node's built-in modules)
+ */
+
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const crypto = require("crypto");
+const assert = require("assert");
+
+const ROOT = path.resolve(__dirname, "..");
+const SCRIPT_FILES = ["ConfigStarter.js", "Config.js", "SetupData.js", "Setup.js", "Menu.js"];
+
+// ---------------------------------------------------------------------------
+// The pretend Google Sheet
+// ---------------------------------------------------------------------------
+class MockRange {
+  constructor(sheet, r, c, nr, nc) { this.sheet = sheet; this.r = r; this.c = c; this.nr = nr; this.nc = nc; }
+  getValues() {
+    const out = [];
+    for (let i = 0; i < this.nr; i++) {
+      const row = [];
+      for (let j = 0; j < this.nc; j++) row.push(this.sheet.get(this.r + i, this.c + j));
+      out.push(row);
+    }
+    return out;
+  }
+  getValue() { return this.sheet.get(this.r, this.c); }
+  setValues(values) {
+    if (values.length !== this.nr || values.some(row => row.length !== this.nc)) {
+      throw new Error("The number of rows or columns in the data does not match the range.");
+    }
+    values.forEach((row, i) => row.forEach((v, j) => this.sheet.set(this.r + i, this.c + j, v)));
+    return this;
+  }
+  setNumberFormat(format) {
+    for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.sheet.formats.set(`${this.r + i},${this.c + j}`, format);
+    return this;
+  }
+  clearDataValidations() { return this; }
+  setFontWeight() { return this; }
+  setFontColor() { return this; }
+  setFontStyle() { return this; }
+  setBackground() { return this; }
+  setWrap() { return this; }
+}
+
+class MockSheet {
+  constructor(name) {
+    this.name = name; this.cells = new Map(); this.formats = new Map();
+    this.frozenRows = 0; this.widths = {};
+  }
+  getName() { return this.name; }
+  getMaxRows() { return 1000; }
+  getMaxColumns() { return 26; }
+  get(r, c) { const v = this.cells.get(`${r},${c}`); return v === undefined ? "" : v; }
+  // copies what Google does when a value is written
+  set(r, c, value) {
+    let v = value;
+    const isText = this.formats.get(`${r},${c}`) === "@";
+    // Google reads text that starts with = or + as a formula; the demo data must never do that
+    if (typeof v === "string" && /^[=+]/.test(v) && !isText) throw new Error("text would be read as a formula: " + v.slice(0, 30));
+    if (isText) {
+      v = v === "" ? "" : String(v);
+    } else if (typeof v === "string") {
+      if (/^-?\d+(\.\d+)?$/.test(v)) v = Number(v);
+      else if (/^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(v + "T00:00:00Z").getTime())
+               && new Date(v + "T00:00:00Z").toISOString().slice(0, 10) === v) v = new Date(v + "T00:00:00Z");
+    }
+    if (v === "") this.cells.delete(`${r},${c}`); else this.cells.set(`${r},${c}`, v);
+  }
+  getRange(r, c, nr = 1, nc = 1) { return new MockRange(this, r, c, nr, nc); }
+  getLastRow() { let m = 0; for (const k of this.cells.keys()) m = Math.max(m, Number(k.split(",")[0])); return m; }
+  getLastColumn() { let m = 0; for (const k of this.cells.keys()) m = Math.max(m, Number(k.split(",")[1])); return m; }
+  getDataRange() { return new MockRange(this, 1, 1, Math.max(this.getLastRow(), 1), Math.max(this.getLastColumn(), 1)); }
+  clear() { this.cells.clear(); this.formats.clear(); }
+  setFrozenRows(n) { this.frozenRows = n; }
+  setColumnWidth(c, w) { this.widths[c] = w; }
+}
+
+class MockSpreadsheet {
+  constructor(sheetNames) {
+    this.sheets = sheetNames.map(n => new MockSheet(n));
+    this.active = this.sheets[0];
+    this.toasts = [];
+  }
+  getSheets() { return this.sheets.slice(); }
+  getSheetByName(name) { return this.sheets.filter(s => s.name === name)[0] || null; }
+  insertSheet(name) {
+    if (this.getSheetByName(name)) throw new Error("A sheet with that name already exists.");
+    const s = new MockSheet(name); this.sheets.push(s); this.active = s; return s;
+  }
+  setActiveSheet(sheet) { this.active = sheet; }
+  moveActiveSheet(pos) { this.sheets.splice(this.sheets.indexOf(this.active), 1); this.sheets.splice(pos - 1, 0, this.active); }
+  deleteSheet(sheet) { this.sheets.splice(this.sheets.indexOf(sheet), 1); }
+  toast(message) { this.toasts.push(message); }
+  snapshot() {
+    return JSON.stringify(this.sheets.map(s => [s.name, [...s.cells.entries()].sort(), [...s.formats.entries()].sort()]));
+  }
+}
+
+function parseCsv(text) {
+  const rows = []; let row = [], field = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) { if (ch === '"') quoted = false; else field += ch; }
+    else if (ch === '"') quoted = true;
+    else if (ch === ",") { row.push(field); field = ""; }
+    else if (ch === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+    else field += ch;
+  }
+  row.push(field); rows.push(row);
+  return rows;
+}
+
+/** A fresh pretend Sheet plus the real script files loaded into it. */
+function makeEnv(startSheets = ["Sheet1"], answers = []) {
+  const ss = new MockSpreadsheet(startSheets);
+  const alerts = [];
+  const menus = [];
+  const ui = {
+    ButtonSet: { YES_NO: "YES_NO" }, Button: { YES: "YES", NO: "NO" },
+    alert: (title, text) => { alerts.push({ title, text }); return answers.length ? answers.shift() : "YES"; },
+    createMenu: name => { const m = { name, items: [] }; menus.push(m);
+      return { addItem(label, fn) { m.items.push([label, fn]); return this; }, addToUi() { m.added = true; } }; }
+  };
+  const logs = [];
+  const context = vm.createContext({
+    SpreadsheetApp: { getActiveSpreadsheet: () => ss, getUi: () => ui },
+    Utilities: { parseCsv },
+    console: { log: msg => logs.push(String(msg)) }
+  });
+  const code = SCRIPT_FILES.map(f => fs.readFileSync(path.join(ROOT, "apps_script", f), "utf8")).join("\n") +
+    "\n;globalThis.API = { setupDemo, readConfig_, validateConfig_, assertConfigOk_, onOpen, STARTER, SETUP_DATA, SETUP_DATA_META };";
+  vm.runInContext(code, context);
+  return { ss, api: context.API, alerts, menus, logs, context };
+}
+
+// ---------------------------------------------------------------------------
+// The expected answers, read straight from the CSV files (not from the script)
+// ---------------------------------------------------------------------------
+function readCsv(name) {
+  const text = fs.readFileSync(path.join(ROOT, "data", name), "utf8").replace(/\r\n/g, "\n");
+  return parseCsv(text.replace(/\n$/, ""));
+}
+const regions = readCsv("regions.csv").slice(1);
+const dealsCsv = readCsv("deals.csv");
+const dealHeader = dealsCsv[0], dealRows = dealsCsv.slice(1);
+const EXPECTED_ORDER = ["Config"].concat(regions.map(r => r[1]),
+  ["All Deals", "Accounts", "Name Map", "Salespeople", "Notes", "Issues", "Answer Key", "Checks"]);
+
+/** Rows of a tab below the header row, as arrays. */
+function dataRows(sheet, headerRow = 2) {
+  const out = [];
+  for (let r = headerRow + 1; r <= sheet.getLastRow(); r++) {
+    const row = []; for (let c = 1; c <= sheet.getLastColumn(); c++) row.push(sheet.get(r, c)); out.push(row);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+
+test("first run builds 15 tabs in the right order and removes the blank Sheet1", () => {
+  const { ss, api, alerts } = makeEnv();
+  api.setupDemo();
+  assert.deepStrictEqual(ss.getSheets().map(s => s.name), EXPECTED_ORDER);
+  assert.strictEqual(EXPECTED_ORDER.length, 15);
+  assert.strictEqual(alerts.length, 0, "a first run must not ask anything");
+});
+
+test("a Sheet1 that holds something is never deleted", () => {
+  const { ss, api } = makeEnv(["Sheet1"]);
+  ss.getSheetByName("Sheet1").set(1, 1, "my own note");
+  api.setupDemo();
+  assert.ok(ss.getSheetByName("Sheet1"), "Sheet1 with content must stay");
+});
+
+test("every tab has the Illustrative data banner in row 1", () => {
+  const { ss, api } = makeEnv();
+  api.setupDemo();
+  ss.getSheets().forEach(s => assert.ok(String(s.get(1, 1)).startsWith("Illustrative data"), s.name));
+});
+
+test("region tabs hold every deal exactly once, with the right types", () => {
+  const { ss, api } = makeEnv();
+  api.setupDemo();
+  let total = 0;
+  const seenIds = new Set();
+  regions.forEach(([regionId, regionName]) => {
+    const sheet = ss.getSheetByName(regionName);
+    const expected = dealRows.filter(r => r[dealHeader.indexOf("region_id")] === regionId);
+    const rows = dataRows(sheet);
+    assert.strictEqual(rows.length, expected.length, regionName + " row count");
+    assert.deepStrictEqual(rows.map(r => r[0]), expected.map(r => r[0]), regionName + " deal order");
+    rows.forEach((row, i) => {
+      seenIds.add(row[0]);
+      dealHeader.forEach((field, c) => {
+        const want = expected[i][c], got = row[c];
+        if (field === "deal_value" || field === "close_probability") {
+          assert.strictEqual(typeof got, "number", `${row[0]} ${field} must be a number`);
+          assert.strictEqual(got, Number(want));
+        } else {
+          assert.strictEqual(typeof got, "string", `${row[0]} ${field} must stay text (got ${got})`);
+          assert.strictEqual(got, want, `${row[0]} ${field}`);
+        }
+      });
+    });
+    total += rows.length;
+  });
+  assert.strictEqual(total, dealRows.length);
+  assert.strictEqual(total, 306);
+  assert.strictEqual(seenIds.size, 306);
+});
+
+test("planted odd values survive: 3 impossible dates and every odd-spaced name", () => {
+  const { ss, api } = makeEnv();
+  api.setupDemo();
+  const all = [];
+  regions.forEach(r => dataRows(ss.getSheetByName(r[1])).forEach(row => all.push(row)));
+  const dateCols = [dealHeader.indexOf("created_date"), dealHeader.indexOf("expected_close_date")];
+  const nameCol = dealHeader.indexOf("account_name_typed");
+  const notRealDate = v => !(/^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(v + "T00:00:00Z").toISOString().slice(0, 10) === v);
+  const badDates = all.filter(row => dateCols.some(c => notRealDate(row[c])));
+  assert.strictEqual(badDates.length, 3);
+  const odd = v => v !== v.trim() || /\s{2}/.test(v);
+  assert.strictEqual(all.filter(r => odd(r[nameCol])).length, dealRows.filter(r => odd(r[nameCol])).length);
+  assert.strictEqual(all.filter(r => r[2] === "").length, 5, "5 missing owners must stay blank");
+});
+
+test("supporting tabs match their CSV files cell by cell", () => {
+  const { ss, api } = makeEnv();
+  api.setupDemo();
+  [["Accounts", "companies.csv"], ["Name Map", "name_map.csv"], ["Salespeople", "salespeople.csv"], ["Answer Key", "planted_problems.csv"]]
+    .forEach(([tab, file]) => {
+      const csv = readCsv(file);
+      const sheet = ss.getSheetByName(tab);
+      assert.deepStrictEqual([...Array(csv[0].length).keys()].map(c => sheet.get(2, c + 1)), csv[0], tab + " header");
+      const rows = dataRows(sheet);
+      assert.strictEqual(rows.length, csv.length - 1, tab + " rows");
+      rows.forEach((row, i) => assert.deepStrictEqual(row.map(String), csv[i + 1], tab + " row " + (i + 1)));
+    });
+  assert.strictEqual(dataRows(ss.getSheetByName("Accounts")).length, 57);
+  assert.strictEqual(dataRows(ss.getSheetByName("Name Map")).length, 67);
+  assert.strictEqual(dataRows(ss.getSheetByName("Salespeople")).length, 18);
+  assert.strictEqual(dataRows(ss.getSheetByName("Answer Key")).length, 35);
+});
+
+test("later-step tabs have only their headers", () => {
+  const { ss, api } = makeEnv();
+  api.setupDemo();
+  ["All Deals", "Notes", "Issues", "Checks"].forEach(tab => assert.strictEqual(ss.getSheetByName(tab).getLastRow(), 2, tab));
+  const masterHeader = [...Array(15).keys()].map(c => ss.getSheetByName("All Deals").get(2, c + 1));
+  assert.strictEqual(masterHeader[0], "Deal ID");
+  assert.strictEqual(masterHeader[14], "Source");
+});
+
+test("Config tab reads back, passes the checker and holds plain text only", () => {
+  const { ss, api } = makeEnv();
+  api.setupDemo();
+  // copy into this test's own objects, because the script runs in a separate "room" (vm context)
+  const cfg = JSON.parse(JSON.stringify(api.readConfig_(ss)));
+  assert.strictEqual(cfg.regions.length, 6);
+  assert.ok(cfg.regions.every(r => r.active === "Yes"));
+  assert.deepStrictEqual(cfg.regions.map(r => r.tab_name), regions.map(r => r[1]));
+  assert.strictEqual(cfg.columns.length, 10);
+  assert.strictEqual(cfg.masterColumns.length, 15);
+  assert.strictEqual(cfg.layout.header_row, "2");
+  assert.strictEqual(cfg.layout.demo_today, "2026-11-24");
+  assert.strictEqual(cfg.sort[0].field, "close_probability");
+  assert.strictEqual(cfg.problems.length, 6);
+  assert.strictEqual(api.validateConfig_(cfg, ss).length, 0);
+  assert.doesNotThrow(() => api.assertConfigOk_(ss));
+  const config = ss.getSheetByName("Config");
+  for (let r = 1; r <= config.getLastRow(); r++) for (let c = 1; c <= 3; c++) {
+    assert.strictEqual(config.formats.get(`${r},${c}`), "@", `Config cell ${r},${c} must be plain text`);
+    assert.notStrictEqual(typeof config.get(r, c), "number");
+  }
+});
+
+test("region tab headers match the Deal columns in Config", () => {
+  const { ss, api } = makeEnv();
+  api.setupDemo();
+  const cfg = JSON.parse(JSON.stringify(api.readConfig_(ss)));
+  const headers = cfg.columns.map(c => c.header);
+  regions.forEach(r => {
+    const sheet = ss.getSheetByName(r[1]);
+    assert.deepStrictEqual(headers.map((_, c) => sheet.get(2, c + 1)), headers);
+    assert.strictEqual(sheet.frozenRows, 2);
+  });
+});
+
+test("running setup again asks first, then gives exactly the same Sheet", () => {
+  const { ss, api, alerts } = makeEnv();
+  api.setupDemo();
+  const first = ss.snapshot();
+  api.setupDemo();
+  assert.strictEqual(alerts.length, 1);
+  assert.ok(alerts[0].text.indexOf("Config") !== -1 && alerts[0].text.indexOf("Fernhaven") !== -1);
+  assert.strictEqual(ss.snapshot(), first, "second run must rebuild the same Sheet");
+});
+
+test("answering No on a re-run changes nothing", () => {
+  const { ss, api } = makeEnv(["Sheet1"], ["NO"]);
+  api.setupDemo();
+  ss.getSheetByName("Notes").set(3, 1, "D0001");
+  // the first run above was auto-answered (no alert), the next asks and gets NO
+  const before = ss.snapshot();
+  const result = api.setupDemo();
+  assert.strictEqual(result, "cancelled");
+  assert.strictEqual(ss.snapshot(), before);
+});
+
+test("the checker catches broken settings", () => {
+  const { ss, api } = makeEnv();
+  api.setupDemo();
+  const good = api.readConfig_(ss);
+  const bad = fn => { const cfg = JSON.parse(JSON.stringify(good)); fn(cfg); return api.validateConfig_(cfg, ss).join(" | "); };
+  assert.ok(/used twice/.test(bad(c => { c.tabs.notes = "Issues"; })));
+  assert.ok(/must be remove, fix or flag/.test(bad(c => { c.problems[0].action = "delete"; })));
+  assert.ok(/'deal_value' is missing/.test(bad(c => { c.columns = c.columns.filter(x => x.field !== "deal_value"); })));
+  assert.ok(/not a deal column/.test(bad(c => { c.sort[0].field = "nope"; })));
+  assert.ok(/must be Yes or No/.test(bad(c => { c.regions[0].active = "Maybe"; })));
+  assert.ok(/higher than open_probability_max/.test(bad(c => { c.rules.open_probability_min = "95"; })));
+  assert.ok(/does not exist in this Sheet/.test(bad(c => { c.regions[0].tab_name = "Nowhere"; })));
+  assert.ok(/header_row must|banner_row must/.test(bad(c => { c.layout.header_row = "1"; })));
+  assert.ok(/at least one region must be active/.test(bad(c => { c.regions.forEach(r => { r.active = "No"; }); })));
+});
+
+test("a missing Config section gives a clear error", () => {
+  const { ss, api } = makeEnv();
+  api.setupDemo();
+  const config = ss.getSheetByName("Config");
+  for (let r = 1; r <= config.getLastRow(); r++) if (config.get(r, 1) === "[Sorting]") config.set(r, 1, "[Sortin]");
+  assert.throws(() => api.readConfig_(ss), /the section \[Sorting\] is missing/);
+});
+
+test("cut-short embedded data stops setup before anything is built", () => {
+  const { ss, api, context } = makeEnv();
+  vm.runInContext("SETUP_DATA.deals.pop();", context);
+  assert.throws(() => api.setupDemo(), /cut short/);
+  assert.deepStrictEqual(ss.getSheets().map(s => s.name), ["Sheet1"]);
+});
+
+test("SetupData.js matches the CSV files (row counts and fingerprints)", () => {
+  const { api } = makeEnv();
+  const names = { regions: "regions.csv", salespeople: "salespeople.csv", companies: "companies.csv",
+    deals: "deals.csv", name_map: "name_map.csv", planted_problems: "planted_problems.csv" };
+  Object.keys(names).forEach(key => {
+    const text = fs.readFileSync(path.join(ROOT, "data", names[key]), "utf8").replace(/\r\n/g, "\n");
+    assert.strictEqual(api.SETUP_DATA_META[key].sha256, crypto.createHash("sha256").update(text).digest("hex"), key + " fingerprint");
+    assert.strictEqual(api.SETUP_DATA_META[key].rows, text.trimEnd().split("\n").length - 1, key + " rows");
+    assert.strictEqual(api.SETUP_DATA[key].join("\n") + "\n", text, key + " text");
+  });
+});
+
+test("no region or tab name is written inside the engine code", () => {
+  ["Setup.js", "Config.js", "Menu.js"].forEach(file => {
+    const code = fs.readFileSync(path.join(ROOT, "apps_script", file), "utf8");
+    regions.forEach(r => assert.ok(code.indexOf(r[1]) === -1, `${file} must not contain the region name ${r[1]}`));
+    ["All Deals", "Name Map", "Answer Key"].forEach(name => assert.ok(code.indexOf(name) === -1, `${file} must not contain '${name}'`));
+  });
+});
+
+test("the Deal Board menu offers setupDemo", () => {
+  const { api, menus } = makeEnv();
+  api.onOpen();
+  assert.strictEqual(menus.length, 1);
+  assert.strictEqual(menus[0].name, "Deal Board");
+  assert.deepStrictEqual(menus[0].items, [["Set up demo (one time)", "setupDemo"]]);
+  assert.ok(menus[0].added);
+});
+
+// ---------------------------------------------------------------------------
+let failed = 0;
+tests.forEach(([name, fn]) => {
+  try { fn(); console.log("PASS  " + name); }
+  catch (e) { failed++; console.log("FAIL  " + name + "\n      " + String(e.message).split("\n")[0]); }
+});
+console.log(`\n${tests.length - failed} of ${tests.length} tests passed`);
+process.exit(failed ? 1 : 0);
