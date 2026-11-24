@@ -1,0 +1,36 @@
+problem_id,deal_id,problem_type,what_was_changed,expected_handling
+P01,D0301,repeated_deal,exact copy of D0059 with a new deal id,Keep one copy and drop the repeat
+P02,D0302,repeated_deal,exact copy of D0186 with a new deal id,Keep one copy and drop the repeat
+P03,D0303,repeated_deal,exact copy of D0194 with a new deal id,Keep one copy and drop the repeat
+P04,D0304,repeated_deal,exact copy of D0201 with a new deal id,Keep one copy and drop the repeat
+P05,D0305,repeated_deal,exact copy of D0229 with a new deal id,Keep one copy and drop the repeat
+P06,D0306,repeated_deal,exact copy of D0255 with a new deal id,Keep one copy and drop the repeat
+P07,D0244,missing_owner,salesperson S03 removed,Flag and send to a manager to assign an owner
+P08,D0150,missing_owner,salesperson S10 removed,Flag and send to a manager to assign an owner
+P09,D0271,missing_owner,salesperson S08 removed,Flag and send to a manager to assign an owner
+P10,D0163,missing_owner,salesperson S11 removed,Flag and send to a manager to assign an owner
+P11,D0110,missing_owner,salesperson S14 removed,Flag and send to a manager to assign an owner
+P12,D0076,close_before_created,expected_close_date moved from 2026-04-21 to 2026-01-28,Flag the dates for correction
+P13,D0294,close_before_created,expected_close_date moved from 2027-01-04 to 2026-10-18,Flag the dates for correction
+P14,D0003,close_before_created,expected_close_date moved from 2025-12-29 to 2025-11-16,Flag the dates for correction
+P15,D0242,close_before_created,expected_close_date moved from 2026-11-01 to 2026-09-02,Flag the dates for correction
+P16,D0159,close_before_created,expected_close_date moved from 2026-08-14 to 2026-05-10,Flag the dates for correction
+P17,D0081,impossible_date,expected_close_date changed to 2026-06-31,Flag the date as not a real calendar day
+P18,D0248,impossible_date,expected_close_date changed to 2026-11-31,Flag the date as not a real calendar day
+P19,D0036,impossible_date,expected_close_date changed to 2026-02-30,Flag the date as not a real calendar day
+P20,D0172,won_but_probability_not_100,close_probability changed from 100 to 30,Flag; a won deal must be 100 percent
+P21,D0213,won_but_probability_not_100,close_probability changed from 100 to 90,Flag; a won deal must be 100 percent
+P22,D0116,won_but_probability_not_100,close_probability changed from 100 to 90,Flag; a won deal must be 100 percent
+P23,D0197,won_but_probability_not_100,close_probability changed from 100 to 70,Flag; a won deal must be 100 percent
+P24,D0154,typed_name_variant,name typed as: all lower case,Map to the standard firm using name_map.csv
+P25,D0126,typed_name_variant,name typed as: double space inside,Map to the standard firm using name_map.csv
+P26,D0227,typed_name_variant,name typed as: legal ending missing,Map to the standard firm using name_map.csv
+P27,D0072,typed_name_variant,name typed as: double space inside,Map to the standard firm using name_map.csv
+P28,D0169,typed_name_variant,name typed as: legal ending with dots,Map to the standard firm using name_map.csv
+P29,D0174,typed_name_variant,name typed as: double space inside,Map to the standard firm using name_map.csv
+P30,D0228,typed_name_variant,name typed as: double space inside,Map to the standard firm using name_map.csv
+P31,D0132,typed_name_variant,name typed as: legal ending missing,Map to the standard firm using name_map.csv
+P32,D0175,typed_name_variant,name typed as: legal ending with dots,Map to the standard firm using name_map.csv
+P33,D0164,typed_name_variant,name typed as: all lower case,Map to the standard firm using name_map.csv
+P34,D0160,typed_name_variant,name typed as: all lower case,Map to the standard firm using name_map.csv
+P35,D0042,typed_name_variant,name typed as: double space inside,Map to the standard firm using name_map.csv

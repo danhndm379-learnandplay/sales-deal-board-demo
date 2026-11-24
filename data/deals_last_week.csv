@@ -1,0 +1,300 @@
+deal_id,region_id,salesperson_id,account_name_typed,product,deal_value,close_probability,status,created_date,expected_close_date
+D0001,R03,S09,Hesdane Supplies Pty Ltd,Plan Standard,82500,100,Won,2025-11-25,2026-03-09
+D0002,R05,S13,Solvik Systems Pty Ltd,Plan Standard,13400,100,Won,2025-11-26,2025-12-24
+D0003,R03,S07,Lumvane Logistics Pty Ltd,Plan Standard,250000,0,Lost,2025-11-27,2025-12-29
+D0004,R04,S10,Rynthorn Group,Add-on Support,95000,0,Lost,2025-11-29,2026-03-26
+D0005,R02,S06,Vendane Logistics Pty Ltd,Plan Premium,27100,50,Open,2025-11-29,2026-03-21
+D0006,R05,S14,Torvik Publishing Pty Ltd,Plan Starter,12600,0,Lost,2025-12-01,2026-03-21
+D0007,R04,S11,Rynthorn Group,Plan Starter,78100,100,Won,2025-12-02,2026-01-01
+D0008,R01,S03,Dorvane Machinery Pty Ltd,Plan Starter,41300,0,Lost,2025-12-02,2026-01-15
+D0009,R03,S07,Lumvane Logistics Pty Ltd,Plan Starter,7400,100,Won,2025-12-03,2026-01-14
+D0010,R04,S11,Paxron Freight Pty Ltd,Plan Standard,64500,100,Won,2025-12-04,2026-01-25
+D0011,R01,S03,Fenwell Labs Pty Ltd,Plan Premium,35300,0,Lost,2025-12-06,2026-03-20
+D0012,R04,S10,Solwell Group,Plan Starter,10500,20,Open,2025-12-07,2026-03-11
+D0013,R05,S15,Bradane Group,Add-on Analytics,26900,100,Won,2025-12-09,2026-02-12
+D0014,R01,S03,Bradane Systems Pty Ltd,Plan Standard,36700,100,Won,2025-12-09,2026-02-28
+D0015,R03,S09,Hesley Energy Pty Ltd,Plan Standard,128700,100,Won,2025-12-09,2026-02-20
+D0016,R04,S11,Rynley Textiles Pty Ltd,Add-on Analytics,65000,0,Lost,2025-12-11,2026-01-20
+D0017,R06,S17,Solvik Energy Pty Ltd,Add-on Support,6300,0,Lost,2025-12-11,2026-03-01
+D0018,R01,S03,Bradane Systems Pty Ltd,Plan Starter,20800,70,Open,2025-12-13,2026-03-19
+D0019,R04,S10,Solvik Foods Pty Ltd,Plan Premium,41000,0,Lost,2025-12-14,2026-03-11
+D0020,R05,S14,Dorvik Freight Pty Ltd,Plan Premium,25900,100,Won,2025-12-15,2026-01-15
+D0021,R01,S02,Marthorn Machinery Pty Ltd,Plan Premium,22200,100,Won,2025-12-17,2026-03-08
+D0022,R05,S13,Torvik Publishing Pty Ltd,Add-on Support,38200,80,Open,2025-12-17,2026-01-10
+D0023,R04,S10,Rynthorn Group,Plan Standard,250000,0,Lost,2025-12-21,2026-02-26
+D0024,R04,S10,Solwell Group,Add-on Analytics,17400,40,Open,2025-12-26,2026-03-26
+D0025,R05,S13,Hesdane Group,Plan Starter,32600,100,Won,2025-12-29,2026-02-27
+D0026,R05,S14,Rynley Supplies Pty Ltd,Add-on Support,49100,100,Won,2025-12-31,2026-03-24
+D0027,R03,S08,Hesron Machinery Pty Ltd,Plan Starter,91700,100,Won,2026-01-01,2026-03-07
+D0028,R05,S13,Solvik Textiles Pty Ltd,Add-on Analytics,11000,100,Won,2026-01-04,2026-01-21
+D0029,R01,S03,Solwell Publishing Pty Ltd,Plan Starter,58800,100,Won,2026-01-04,2026-02-06
+D0030,R04,S11,Kaldane Energy Pty Ltd,Plan Starter,98300,100,Won,2026-01-05,2026-02-26
+D0031,R01,S01,Fenwell Labs Pty Ltd,Plan Starter,66100,100,Won,2026-01-05,2026-04-16
+D0032,R06,S16,Solwell Machinery Pty Ltd,Plan Starter,149600,100,Won,2026-01-06,2026-04-07
+D0033,R03,S08,Dorvik Group,Add-on Support,120900,100,Won,2026-01-07,2026-02-21
+D0034,R04,S10,Solvik Foods Pty Ltd,Add-on Support,32400,0,Lost,2026-01-07,2026-03-25
+D0035,R01,S03,Venwell Textiles Pty Ltd,Plan Premium,13200,100,Won,2026-01-07,2026-04-13
+D0036,R01,S03,Solwell Publishing Pty Ltd,Plan Starter,138800,100,Won,2026-01-09,2026-03-05
+D0037,R06,S17,Solvik Energy Pty Ltd,Add-on Support,36300,0,Lost,2026-01-10,2026-03-23
+D0038,R05,S15,Torvik Publishing Pty Ltd,Plan Premium,14600,100,Won,2026-01-11,2026-04-22
+D0039,R05,S15,Dorvik Freight Pty Ltd,Add-on Support,157100,100,Won,2026-01-12,2026-02-17
+D0040,R01,S03,Bradane Packaging Pty Ltd,Add-on Support,66900,50,Open,2026-01-12,2026-02-23
+D0041,R05,S14,Hesdane Group,Plan Starter,49600,0,Lost,2026-01-14,2026-02-02
+D0042,R04,S11,Solwell Group,Plan Premium,3700,100,Won,2026-01-16,2026-02-19
+D0043,R01,S02,Solwell Publishing Pty Ltd,Plan Starter,26200,100,Won,2026-01-20,2026-05-05
+D0044,R05,S14,Torvik Publishing Pty Ltd,Plan Starter,12900,0,Lost,2026-01-23,2026-05-17
+D0045,R02,S05,Marron Textiles Pty Ltd,Add-on Analytics,26300,50,Open,2026-01-25,2026-03-14
+D0046,R02,S05,Vendane Logistics Pty Ltd,Add-on Support,38300,100,Won,2026-01-25,2026-04-11
+D0047,R03,S08,Hesley Energy Pty Ltd,Add-on Analytics,164400,100,Won,2026-01-26,2026-05-14
+D0048,R01,S01,Lumvane Freight Pty Ltd,Plan Premium,49000,100,Won,2026-01-28,2026-05-14
+D0049,R01,S03,Marthorn Machinery Pty Ltd,Plan Starter,121200,100,Won,2026-01-28,2026-03-01
+D0050,R05,S14,Marthorn Freight Pty Ltd,Plan Starter,21100,100,Won,2026-02-02,2026-05-07
+D0051,R04,S10,Rynthorn Group,Plan Standard,58000,0,Lost,2026-02-03,2026-03-29
+D0052,R03,S09,Lumvane Logistics Pty Ltd,Plan Premium,56200,100,Won,2026-02-04,2026-03-18
+D0053,R03,S07,Hesley Energy Pty Ltd,Plan Premium,64100,100,Won,2026-02-04,2026-05-15
+D0054,R01,S02,Normere Textiles Pty Ltd,Plan Starter,49000,0,Lost,2026-02-05,2026-04-05
+D0055,R05,S13,Bradane Group,Add-on Analytics,17000,0,Lost,2026-02-09,2026-04-02
+D0056,R03,S07,Hesley Energy Pty Ltd,Add-on Support,66700,0,Lost,2026-02-09,2026-03-25
+D0057,R04,S10,Hesdane Labs Pty Ltd,Plan Standard,25500,0,Lost,2026-02-10,2026-05-24
+D0058,R01,S03,Rynthorn Systems Pty Ltd,Add-on Analytics,27800,100,Won,2026-02-10,2026-05-06
+D0059,R04,S11,Dorvane Foods Pty Ltd,Plan Starter,31900,100,Won,2026-02-13,2026-05-03
+D0060,R05,S15,Solvik Systems Pty Ltd,Plan Premium,66900,100,Won,2026-02-15,2026-04-11
+D0061,R04,S12,Solwell Freight Pty Ltd,Add-on Analytics,43000,100,Won,2026-02-15,2026-03-17
+D0062,R02,S04,Dorvane Group,Plan Standard,4700,100,Won,2026-02-15,2026-03-19
+D0063,R04,S10,Solwell Freight Pty Ltd,Plan Starter,103200,0,Lost,2026-02-16,2026-03-18
+D0064,R05,S14,Torvik Publishing Pty Ltd,Plan Starter,39200,0,Lost,2026-02-17,2026-06-02
+D0065,R05,S13,Dorvik Freight Pty Ltd,Plan Starter,44500,100,Won,2026-02-18,2026-05-05
+D0066,R03,S07,Solvik Group,Plan Standard,63200,80,Open,2026-02-18,2026-03-27
+D0067,R03,S07,Solvik Group,Plan Starter,250000,0,Lost,2026-02-19,2026-04-02
+D0068,R06,S17,Solvik Energy Pty Ltd,Add-on Support,72500,0,Lost,2026-02-21,2026-06-21
+D0069,R04,S11,Dorvane Foods Pty Ltd,Plan Premium,172700,100,Won,2026-02-21,2026-04-03
+D0070,R04,S11,Kaldane Energy Pty Ltd,Plan Standard,21200,100,Won,2026-02-22,2026-06-04
+D0071,R06,S16,Hesdane Systems Pty Ltd,Plan Premium,50200,0,Lost,2026-02-23,2026-06-14
+D0072,R04,S12,Kaldane Energy Pty Ltd,Add-on Support,102600,100,Won,2026-02-24,2026-04-27
+D0073,R04,S11,Solwell Freight Pty Ltd,Plan Premium,35700,50,Open,2026-02-25,2026-04-15
+D0074,R03,S08,Hesron Machinery Pty Ltd,Plan Starter,24400,100,Won,2026-02-26,2026-04-27
+D0075,R03,S08,Hesdane Supplies Pty Ltd,Plan Standard,26100,100,Won,2026-03-01,2026-05-30
+D0076,R04,S10,Hesron Logistics Pty Ltd,Add-on Support,165100,100,Won,2026-03-04,2026-04-21
+D0077,R05,S14,Rynley Supplies Pty Ltd,Add-on Analytics,34000,0,Lost,2026-03-05,2026-04-12
+D0078,R06,S18,Solvik Energy Pty Ltd,Add-on Support,10500,100,Won,2026-03-05,2026-04-03
+D0079,R05,S14,Marthorn Freight Pty Ltd,Add-on Support,19700,100,Won,2026-03-06,2026-04-06
+D0080,R01,S03,Solron Freight Pty Ltd,Add-on Analytics,59900,0,Lost,2026-03-06,2026-06-14
+D0081,R01,S03,Rynthorn Systems Pty Ltd,Plan Standard,31900,100,Won,2026-03-08,2026-05-10
+D0082,R06,S18,Solwell Machinery Pty Ltd,Plan Starter,13100,100,Won,2026-03-10,2026-06-02
+D0083,R03,S08,Hesley Energy Pty Ltd,Plan Premium,113900,0,Lost,2026-03-13,2026-04-15
+D0084,R01,S03,Solwell Publishing Pty Ltd,Plan Standard,43200,100,Won,2026-03-15,2026-06-17
+D0085,R01,S03,Solron Freight Pty Ltd,Add-on Support,79000,0,Lost,2026-03-15,2026-07-13
+D0086,R01,S02,Solwell Publishing Pty Ltd,Add-on Support,14500,0,Lost,2026-03-17,2026-04-14
+D0087,R05,S14,Braora Textiles Pty Ltd,Add-on Analytics,12600,100,Won,2026-03-17,2026-04-18
+D0088,R06,S17,Hesron Systems Pty Ltd,Plan Starter,33900,100,Won,2026-03-18,2026-04-12
+D0089,R01,S02,Normere Textiles Pty Ltd,Plan Premium,53200,100,Won,2026-03-19,2026-07-03
+D0090,R05,S14,Marthorn Freight Pty Ltd,Plan Starter,23500,100,Won,2026-03-21,2026-04-28
+D0091,R02,S05,Dorvane Labs Pty Ltd,Plan Premium,13800,100,Won,2026-03-22,2026-05-19
+D0092,R03,S07,Dorvane Energy Pty Ltd,Plan Starter,75600,0,Lost,2026-03-23,2026-05-04
+D0093,R01,S01,Lumvane Freight Pty Ltd,Add-on Analytics,32400,0,Lost,2026-03-24,2026-05-28
+D0094,R05,S14,Marthorn Group,Add-on Analytics,90900,30,Open,2026-03-27,2026-07-09
+D0095,R03,S08,Solvik Group,Plan Standard,42300,100,Won,2026-03-28,2026-07-16
+D0096,R01,S02,Venora Systems Pty Ltd,Add-on Support,239000,100,Won,2026-03-28,2026-07-09
+D0097,R01,S03,Rynthorn Systems Pty Ltd,Add-on Analytics,32900,100,Won,2026-03-29,2026-06-12
+D0098,R02,S05,Torron Energy Pty Ltd,Plan Premium,48500,100,Won,2026-03-31,2026-05-20
+D0099,R06,S16,Marron Foods Pty Ltd,Plan Premium,46300,100,Won,2026-04-01,2026-06-26
+D0100,R01,S03,Solwell Publishing Pty Ltd,Plan Premium,28100,0,Lost,2026-04-01,2026-05-11
+D0101,R02,S05,Dorvane Group,Plan Starter,23000,100,Won,2026-04-01,2026-07-13
+D0102,R04,S10,Solvik Foods Pty Ltd,Plan Starter,27000,100,Won,2026-04-04,2026-04-22
+D0103,R04,S10,Solwell Group,Plan Premium,39100,100,Won,2026-04-05,2026-06-05
+D0104,R01,S01,Marthorn Machinery Pty Ltd,Plan Standard,60900,0,Lost,2026-04-05,2026-04-20
+D0105,R05,S14,Dorvik Freight Pty Ltd,Plan Premium,74900,0,Lost,2026-04-06,2026-06-06
+D0106,R06,S17,Hesdane Publishing Pty Ltd,Plan Premium,25700,0,Lost,2026-04-06,2026-05-24
+D0107,R01,S03,Lumvane Freight Pty Ltd,Plan Standard,104100,0,Lost,2026-04-06,2026-04-29
+D0108,R01,S03,Fenwell Labs Pty Ltd,Add-on Analytics,37600,100,Won,2026-04-06,2026-05-06
+D0109,R01,S02,Bradane Systems Pty Ltd,Add-on Analytics,128900,100,Won,2026-04-07,2026-04-25
+D0110,R05,S14,Dorvik Freight Pty Ltd,Add-on Support,53700,0,Lost,2026-04-08,2026-07-28
+D0111,R03,S07,Lumvane Logistics Pty Ltd,Plan Premium,43500,100,Won,2026-04-08,2026-07-19
+D0112,R04,S10,Solwell Freight Pty Ltd,Plan Standard,14000,100,Won,2026-04-08,2026-07-10
+D0113,R01,S01,Bradane Packaging Pty Ltd,Plan Premium,68800,100,Won,2026-04-11,2026-05-06
+D0114,R05,S14,Solvik Textiles Pty Ltd,Plan Standard,12700,0,Lost,2026-04-11,2026-06-26
+D0115,R01,S03,Marthorn Machinery Pty Ltd,Add-on Analytics,54200,100,Won,2026-04-11,2026-06-10
+D0116,R04,S10,Solvik Foods Pty Ltd,Plan Premium,79800,100,Won,2026-04-15,2026-05-10
+D0117,R04,S11,Marron Group,Add-on Analytics,7000,100,Won,2026-04-16,2026-05-22
+D0118,R04,S10,Kaldane Energy Pty Ltd,Plan Starter,89200,0,Lost,2026-04-16,2026-07-21
+D0119,R04,S10,Solwell Group,Plan Premium,21100,0,Lost,2026-04-19,2026-08-16
+D0120,R05,S14,Solvik Systems Pty Ltd,Plan Starter,92500,100,Won,2026-04-21,2026-05-18
+D0121,R01,S01,Dorvik Systems Pty Ltd,Add-on Analytics,35500,100,Won,2026-04-23,2026-08-20
+D0122,R01,S01,Marthorn Machinery Pty Ltd,Add-on Analytics,32500,0,Lost,2026-04-23,2026-07-13
+D0123,R01,S03,Normere Textiles Pty Ltd,Add-on Support,52800,100,Won,2026-04-24,2026-06-08
+D0124,R01,S02,Lumvane Group,Plan Premium,5300,0,Lost,2026-04-26,2026-06-01
+D0125,R02,S06,Vendane Logistics Pty Ltd,Plan Starter,28900,100,Won,2026-04-26,2026-05-16
+D0126,R03,S09,Hesley Energy Pty Ltd,Plan Starter,66900,0,Lost,2026-04-27,2026-05-28
+D0127,R03,S07,Hesley Energy Pty Ltd,Add-on Support,49200,100,Won,2026-04-28,2026-07-23
+D0128,R01,S03,Bradane Packaging Pty Ltd,Plan Starter,40800,100,Won,2026-04-29,2026-08-26
+D0129,R01,S02,Dorvik Systems Pty Ltd,Plan Starter,10900,100,Won,2026-05-01,2026-08-03
+D0130,R01,S02,Lumvane Freight Pty Ltd,Plan Premium,113300,0,Lost,2026-05-01,2026-05-17
+D0131,R05,S14,Rynley Supplies Pty Ltd,Plan Starter,40900,0,Lost,2026-05-03,2026-05-23
+D0132,R04,S11,Solwell Freight Pty Ltd,Plan Standard,162000,100,Won,2026-05-03,2026-07-20
+D0133,R01,S02,Solwell Publishing Pty Ltd,Add-on Support,14200,100,Won,2026-05-05,2026-06-28
+D0134,R05,S14,Torvik Publishing Pty Ltd,Add-on Analytics,77300,0,Lost,2026-05-06,2026-07-01
+D0135,R05,S14,Dorvik Freight Pty Ltd,Plan Standard,17000,0,Lost,2026-05-11,2026-06-30
+D0136,R04,S10,Rynthorn Group,Add-on Analytics,36900,0,Lost,2026-05-12,2026-08-05
+D0137,R04,S10,Kaldane Energy Pty Ltd,Add-on Support,21200,0,Lost,2026-05-13,2026-07-23
+D0138,R03,S07,Hesley Energy Pty Ltd,Plan Standard,39200,100,Won,2026-05-14,2026-07-15
+D0139,R05,S13,Braora Textiles Pty Ltd,Add-on Analytics,250000,100,Won,2026-05-16,2026-06-18
+D0140,R05,S13,Bradane Group,Plan Standard,31000,0,Lost,2026-05-17,2026-07-20
+D0141,R03,S07,Hesdane Supplies Pty Ltd,Plan Starter,141900,0,Lost,2026-05-19,2026-07-11
+D0142,R03,S07,Hesron Machinery Pty Ltd,Plan Starter,7500,0,Lost,2026-05-19,2026-06-29
+D0143,R05,S14,Hesdane Group,Plan Premium,40600,90,Open,2026-05-20,2026-08-02
+D0144,R03,S07,Dorvane Energy Pty Ltd,Add-on Analytics,87800,80,Open,2026-05-20,2026-07-28
+D0145,R03,S09,Hesley Energy Pty Ltd,Plan Premium,171500,100,Won,2026-05-20,2026-08-11
+D0146,R06,S16,Marron Foods Pty Ltd,Plan Standard,67000,0,Lost,2026-05-22,2026-08-30
+D0147,R01,S02,Dorvik Systems Pty Ltd,Add-on Analytics,97100,0,Lost,2026-05-24,2026-08-11
+D0148,R01,S01,Bradane Packaging Pty Ltd,Plan Starter,117300,0,Lost,2026-05-24,2026-09-04
+D0149,R06,S18,Hesron Systems Pty Ltd,Plan Standard,35800,100,Won,2026-05-24,2026-07-09
+D0150,R04,S10,Rynley Textiles Pty Ltd,Plan Premium,95100,100,Won,2026-05-25,2026-09-17
+D0151,R03,S08,Lumvane Logistics Pty Ltd,Plan Standard,7300,100,Won,2026-05-28,2026-08-28
+D0152,R01,S03,Rynthorn Systems Pty Ltd,Add-on Support,8000,0,Lost,2026-05-30,2026-09-25
+D0153,R05,S13,Bradane Group,Plan Standard,14000,100,Won,2026-05-30,2026-06-28
+D0154,R05,S14,Marthorn Freight Pty Ltd,Plan Standard,203500,0,Lost,2026-05-30,2026-07-27
+D0155,R05,S15,Dorvik Freight Pty Ltd,Plan Premium,31100,100,Won,2026-05-31,2026-08-21
+D0156,R04,S10,Marron Group,Add-on Analytics,108900,100,Won,2026-06-01,2026-09-05
+D0157,R04,S11,Solwell Freight Pty Ltd,Plan Premium,16200,0,Lost,2026-06-01,2026-08-05
+D0158,R05,S15,Rynley Group,Plan Standard,9200,0,Lost,2026-06-07,2026-07-08
+D0159,R04,S12,Hesron Logistics Pty Ltd,Plan Starter,52800,70,Open,2026-06-09,2026-08-14
+D0160,R05,S13,Marthorn Freight Pty Ltd,Plan Premium,13500,100,Won,2026-06-09,2026-07-22
+D0161,R01,S01,Dorvik Systems Pty Ltd,Add-on Support,33600,0,Lost,2026-06-11,2026-07-20
+D0162,R02,S06,Marron Textiles Pty Ltd,Add-on Support,8900,100,Won,2026-06-11,2026-08-12
+D0163,R04,S11,Kaldane Energy Pty Ltd,Add-on Support,11600,0,Lost,2026-06-11,2026-08-13
+D0164,R04,S12,Kaldane Energy Pty Ltd,Plan Standard,26800,0,Lost,2026-06-14,2026-07-24
+D0165,R03,S07,Hesron Machinery Pty Ltd,Add-on Analytics,27700,90,Open,2026-06-16,2026-08-01
+D0166,R01,S02,Solwell Publishing Pty Ltd,Plan Starter,59100,100,Won,2026-06-17,2026-09-24
+D0167,R02,S05,Dorvane Group,Plan Premium,32300,100,Won,2026-06-17,2026-07-23
+D0168,R01,S03,Normere Textiles Pty Ltd,Plan Premium,28200,100,Won,2026-06-17,2026-09-15
+D0169,R01,S02,Solwell Publishing Pty Ltd,Plan Starter,17000,100,Won,2026-06-19,2026-09-06
+D0170,R03,S07,Hesley Energy Pty Ltd,Add-on Analytics,9800,0,Lost,2026-06-19,2026-10-14
+D0171,R04,S11,Rynthorn Group,Plan Premium,45400,100,Won,2026-06-20,2026-09-05
+D0172,R06,S16,Solvik Energy Pty Ltd,Plan Starter,80300,100,Won,2026-06-20,2026-09-18
+D0173,R06,S18,Solvik Energy Pty Ltd,Add-on Support,13100,0,Lost,2026-06-20,2026-10-04
+D0174,R01,S03,Bradane Systems Pty Ltd,Plan Standard,55600,0,Lost,2026-06-21,2026-09-15
+D0175,R05,S14,Solvik Systems Pty Ltd,Add-on Analytics,30200,100,Won,2026-06-22,2026-10-03
+D0176,R04,S10,Hesdane Labs Pty Ltd,Plan Starter,50400,100,Won,2026-06-23,2026-07-08
+D0177,R05,S14,Rynley Supplies Pty Ltd,Plan Standard,14200,100,Won,2026-06-24,2026-08-25
+D0178,R06,S18,Solvik Energy Pty Ltd,Add-on Support,9800,100,Won,2026-06-24,2026-09-21
+D0179,R01,S03,Venora Systems Pty Ltd,Plan Starter,33400,90,Open,2026-06-24,2026-09-27
+D0180,R03,S09,Lumvane Logistics Pty Ltd,Add-on Analytics,24900,100,Won,2026-06-26,2026-10-20
+D0181,R01,S03,Solwell Publishing Pty Ltd,Add-on Analytics,58800,100,Won,2026-06-28,2026-09-15
+D0182,R04,S11,Paxron Freight Pty Ltd,Add-on Analytics,156700,0,Lost,2026-06-28,2026-10-26
+D0183,R05,S14,Solvik Textiles Pty Ltd,Plan Standard,36700,100,Won,2026-07-01,2026-07-17
+D0184,R06,S17,Hesdane Publishing Pty Ltd,Add-on Support,25800,40,Open,2026-07-03,2026-10-24
+D0185,R01,S01,Bradane Packaging Pty Ltd,Plan Premium,85100,0,Lost,2026-07-03,2026-09-18
+D0186,R04,S12,Dorvane Foods Pty Ltd,Plan Standard,17200,80,Open,2026-07-03,2026-10-17
+D0187,R04,S11,Dorvane Foods Pty Ltd,Plan Starter,39700,60,Open,2026-07-04,2026-09-25
+D0188,R04,S11,Rynley Textiles Pty Ltd,Add-on Support,93800,60,Open,2026-07-05,2026-10-15
+D0189,R03,S09,Dorvane Energy Pty Ltd,Plan Premium,71700,90,Open,2026-07-06,2026-10-26
+D0190,R04,S12,Dorvane Foods Pty Ltd,Add-on Analytics,11000,0,Lost,2026-07-06,2026-10-11
+D0191,R06,S16,Marron Foods Pty Ltd,Add-on Analytics,38600,100,Won,2026-07-07,2026-08-18
+D0192,R05,S13,Dorvik Freight Pty Ltd,Add-on Analytics,28300,100,Won,2026-07-08,2026-10-19
+D0193,R01,S03,Lumvane Group,Plan Premium,53900,100,Won,2026-07-08,2026-08-18
+D0194,R05,S13,Solvik Textiles Pty Ltd,Plan Starter,27100,0,Lost,2026-07-08,2026-10-30
+D0195,R02,S05,Torron Energy Pty Ltd,Add-on Analytics,4100,0,Lost,2026-07-08,2026-11-05
+D0196,R05,S15,Bradane Group,Add-on Support,29000,100,Won,2026-07-11,2026-11-03
+D0197,R01,S02,Dorvane Machinery Pty Ltd,Plan Premium,13600,100,Won,2026-07-11,2026-09-05
+D0198,R01,S03,Lumvane Group,Plan Standard,17000,0,Lost,2026-07-12,2026-10-18
+D0199,R02,S04,Vendane Logistics Pty Ltd,Plan Premium,48100,100,Won,2026-07-12,2026-09-07
+D0200,R03,S07,Hesley Energy Pty Ltd,Add-on Support,37400,0,Lost,2026-07-15,2026-08-26
+D0201,R01,S01,Lumvane Group,Plan Starter,21400,0,Lost,2026-07-16,2026-08-24
+D0202,R04,S10,Rynley Textiles Pty Ltd,Plan Premium,28200,100,Won,2026-07-17,2026-08-26
+D0203,R05,S13,Dorvik Freight Pty Ltd,Plan Starter,169300,0,Lost,2026-07-19,2026-08-08
+D0204,R04,S11,Solwell Group,Add-on Analytics,5800,100,Won,2026-07-19,2026-08-12
+D0205,R06,S16,Solvik Energy Pty Ltd,Add-on Support,47600,0,Lost,2026-07-20,2026-10-26
+D0206,R03,S09,Lumvane Logistics Pty Ltd,Add-on Analytics,50600,100,Won,2026-07-23,2026-08-10
+D0207,R01,S03,Dorvane Machinery Pty Ltd,Add-on Support,59600,0,Lost,2026-07-23,2026-08-22
+D0208,R01,S03,Dorvane Machinery Pty Ltd,Add-on Analytics,21300,0,Lost,2026-07-23,2026-10-11
+D0209,R05,S15,Torvik Publishing Pty Ltd,Plan Premium,39800,100,Won,2026-07-23,2026-10-18
+D0210,R05,S15,Marthorn Freight Pty Ltd,Add-on Analytics,35900,70,Open,2026-07-26,2026-11-18
+D0211,R01,S01,Lumvane Group,Plan Starter,98200,100,Won,2026-07-28,2026-10-10
+D0212,R03,S08,Hesron Machinery Pty Ltd,Plan Standard,250000,100,Won,2026-07-29,2026-10-19
+D0213,R05,S14,Solvik Textiles Pty Ltd,Plan Starter,34100,100,Won,2026-07-30,2026-09-13
+D0214,R01,S03,Lumvane Freight Pty Ltd,Plan Starter,24200,100,Won,2026-07-31,2026-10-05
+D0215,R01,S03,Dorvik Systems Pty Ltd,Add-on Support,55000,0,Lost,2026-08-03,2026-09-28
+D0216,R03,S08,Hesley Energy Pty Ltd,Add-on Analytics,34400,70,Open,2026-08-04,2026-09-04
+D0217,R05,S15,Braora Textiles Pty Ltd,Plan Standard,20600,0,Lost,2026-08-04,2026-11-07
+D0218,R05,S13,Torvik Publishing Pty Ltd,Add-on Support,77300,30,Open,2026-08-06,2026-12-02
+D0219,R04,S11,Kaldane Energy Pty Ltd,Add-on Analytics,35800,0,Lost,2026-08-07,2026-11-07
+D0220,R05,S13,Rynley Group,Plan Premium,67500,0,Lost,2026-08-08,2026-10-06
+D0221,R04,S10,Paxron Freight Pty Ltd,Add-on Analytics,60500,100,Won,2026-08-12,2026-10-03
+D0222,R05,S14,Solvik Systems Pty Ltd,Plan Starter,92800,20,Open,2026-08-14,2026-12-02
+D0223,R01,S03,Normere Textiles Pty Ltd,Plan Standard,44700,0,Lost,2026-08-15,2026-10-25
+D0224,R05,S14,Solvik Systems Pty Ltd,Plan Premium,19200,80,Open,2026-08-18,2026-12-13
+D0225,R03,S08,Hesley Energy Pty Ltd,Plan Premium,23600,30,Open,2026-08-18,2026-10-02
+D0226,R04,S10,Hesdane Labs Pty Ltd,Plan Starter,13700,0,Lost,2026-08-19,2026-09-08
+D0227,R01,S03,Bradane Packaging Pty Ltd,Plan Premium,14800,0,Lost,2026-08-19,2026-10-08
+D0228,R04,S11,Solwell Group,Plan Starter,16700,0,Lost,2026-08-20,2026-11-08
+D0229,R01,S01,Lumvane Freight Pty Ltd,Plan Premium,48100,100,Won,2026-08-21,2026-11-06
+D0230,R06,S18,Hesdane Publishing Pty Ltd,Plan Premium,26500,100,Won,2026-08-24,2026-11-15
+D0231,R05,S14,Torvik Publishing Pty Ltd,Plan Premium,112600,100,Won,2026-08-26,2026-09-13
+D0232,R04,S12,Rynthorn Group,Plan Premium,20900,100,Won,2026-08-27,2026-09-26
+D0233,R04,S11,Hesron Group,Add-on Support,38100,100,Won,2026-08-27,2026-11-09
+D0234,R04,S11,Dorvane Foods Pty Ltd,Plan Standard,57900,80,Open,2026-08-29,2026-11-18
+D0235,R01,S03,Solron Freight Pty Ltd,Add-on Support,79200,60,Open,2026-08-30,2026-11-27
+D0236,R01,S03,Lumvane Group,Plan Starter,19500,40,Open,2026-09-01,2026-12-02
+D0237,R04,S10,Solvik Foods Pty Ltd,Add-on Support,15700,100,Won,2026-09-01,2026-10-05
+D0238,R01,S03,Lumvane Group,Plan Premium,130400,0,Lost,2026-09-06,2026-11-12
+D0239,R05,S15,Torvik Publishing Pty Ltd,Add-on Support,12900,100,Won,2026-09-06,2026-10-10
+D0240,R01,S02,Lumvane Freight Pty Ltd,Add-on Analytics,56600,0,Lost,2026-09-08,2026-11-13
+D0241,R04,S10,Rynthorn Group,Plan Starter,47800,100,Won,2026-09-11,2026-10-11
+D0242,R05,S15,Marthorn Freight Pty Ltd,Add-on Support,84700,100,Won,2026-09-11,2026-11-01
+D0243,R01,S02,Bradane Systems Pty Ltd,Plan Starter,38200,50,Open,2026-09-12,2026-12-19
+D0244,R01,S03,Dorvane Machinery Pty Ltd,Plan Starter,56100,10,Open,2026-09-12,2026-12-12
+D0245,R01,S02,Normere Textiles Pty Ltd,Add-on Analytics,28200,100,Won,2026-09-12,2026-11-02
+D0246,R01,S03,Lumvane Freight Pty Ltd,Add-on Analytics,22600,100,Won,2026-09-13,2026-11-10
+D0247,R01,S03,Solron Freight Pty Ltd,Plan Premium,15100,10,Open,2026-09-13,2027-01-01
+D0248,R06,S18,Hesdane Publishing Pty Ltd,Add-on Analytics,21000,30,Open,2026-09-14,2026-12-18
+D0249,R01,S01,Bradane Packaging Pty Ltd,Add-on Analytics,26300,50,Open,2026-09-14,2026-11-28
+D0250,R05,S14,Solvik Textiles Pty Ltd,Plan Starter,31800,10,Open,2026-09-14,2027-01-07
+D0251,R01,S01,Solwell Publishing Pty Ltd,Add-on Support,37400,20,Open,2026-09-19,2026-11-27
+D0252,R02,S05,Torron Energy Pty Ltd,Plan Starter,4200,50,Open,2026-09-19,2026-12-14
+D0253,R05,S15,Marthorn Freight Pty Ltd,Add-on Analytics,94500,20,Open,2026-09-21,2026-12-08
+D0254,R02,S04,Marron Textiles Pty Ltd,Add-on Analytics,33500,100,Won,2026-09-23,2026-11-10
+D0255,R01,S01,Solron Freight Pty Ltd,Plan Starter,30200,10,Open,2026-09-23,2027-01-20
+D0256,R01,S03,Venora Systems Pty Ltd,Add-on Analytics,60500,50,Open,2026-09-24,2026-12-01
+D0257,R05,S15,Marthorn Freight Pty Ltd,Add-on Analytics,89000,50,Open,2026-09-27,2027-01-02
+D0258,R06,S18,Solvik Energy Pty Ltd,Add-on Support,15000,100,Won,2026-09-28,2026-10-19
+D0259,R01,S03,Normere Textiles Pty Ltd,Add-on Analytics,73200,10,Open,2026-09-28,2026-12-24
+D0260,R06,S18,Hesdane Systems Pty Ltd,Plan Standard,24000,20,Open,2026-09-29,2027-01-20
+D0261,R02,S05,Vendane Logistics Pty Ltd,Add-on Analytics,14800,60,Open,2026-09-30,2026-12-08
+D0262,R05,S13,Bradane Group,Plan Premium,31300,100,Won,2026-10-01,2026-11-15
+D0263,R06,S16,Hesdane Systems Pty Ltd,Plan Standard,4200,100,Won,2026-10-03,2026-10-30
+D0264,R06,S16,Solvik Energy Pty Ltd,Add-on Analytics,48700,10,Open,2026-10-04,2027-01-02
+D0265,R03,S08,Dorvane Energy Pty Ltd,Add-on Analytics,96200,70,Open,2026-10-04,2027-01-13
+D0266,R04,S10,Dorvane Foods Pty Ltd,Plan Starter,207100,70,Open,2026-10-06,2027-01-23
+D0267,R04,S10,Kaldane Energy Pty Ltd,Plan Premium,63300,20,Open,2026-10-06,2026-12-15
+D0268,R01,S01,Venora Systems Pty Ltd,Plan Premium,20000,90,Open,2026-10-06,2026-12-26
+D0269,R05,S13,Braora Textiles Pty Ltd,Plan Standard,41200,30,Open,2026-10-06,2026-12-09
+D0270,R01,S01,Bradane Packaging Pty Ltd,Add-on Analytics,221100,80,Open,2026-10-08,2027-01-23
+D0271,R03,S08,Solwell Logistics Pty Ltd,Add-on Analytics,34200,80,Open,2026-10-08,2026-11-19
+D0272,R03,S09,Rynthorn Publishing Pty Ltd,Add-on Analytics,44700,80,Open,2026-10-12,2026-12-29
+D0273,R04,S11,Solwell Freight Pty Ltd,Plan Standard,45600,60,Open,2026-10-12,2026-12-04
+D0274,R06,S16,Hesdane Publishing Pty Ltd,Add-on Support,42600,50,Open,2026-10-14,2026-12-08
+D0275,R02,S04,Dorvane Labs Pty Ltd,Add-on Support,4800,100,Won,2026-10-15,2026-10-31
+D0276,R05,S15,Marthorn Freight Pty Ltd,Plan Starter,15900,90,Open,2026-10-15,2026-11-30
+D0277,R03,S07,Lumvane Logistics Pty Ltd,Plan Starter,47500,100,Won,2026-10-16,2026-11-15
+D0278,R05,S14,Bradane Group,Plan Premium,52800,70,Open,2026-10-17,2026-12-13
+D0279,R03,S09,Rynthorn Publishing Pty Ltd,Add-on Support,27600,70,Open,2026-10-18,2026-12-28
+D0280,R01,S03,Dorvane Machinery Pty Ltd,Add-on Analytics,12200,30,Open,2026-10-20,2027-01-02
+D0281,R01,S02,Solwell Publishing Pty Ltd,Add-on Support,12900,20,Open,2026-10-21,2026-12-18
+D0282,R03,S07,Rynthorn Publishing Pty Ltd,Plan Standard,35400,10,Open,2026-10-22,2026-12-26
+D0283,R05,S15,Rynley Supplies Pty Ltd,Add-on Analytics,19400,60,Open,2026-10-24,2027-02-05
+D0284,R06,S18,Solvik Energy Pty Ltd,Add-on Support,17100,70,Open,2026-10-24,2027-01-31
+D0285,R04,S12,Rynley Textiles Pty Ltd,Plan Standard,44900,90,Open,2026-10-29,2026-12-18
+D0286,R05,S14,Braora Textiles Pty Ltd,Plan Starter,47600,60,Open,2026-10-29,2027-02-21
+D0287,R05,S14,Dorvik Freight Pty Ltd,Plan Premium,134700,40,Open,2026-11-03,2027-01-13
+D0288,R06,S18,Hesron Systems Pty Ltd,Plan Starter,100100,10,Open,2026-11-03,2026-12-16
+D0289,R01,S01,Solwell Publishing Pty Ltd,Add-on Analytics,117200,70,Open,2026-11-03,2027-01-11
+D0290,R05,S13,Solvik Textiles Pty Ltd,Plan Starter,81800,10,Open,2026-11-04,2027-01-12
+D0291,R02,S05,Dorvane Group,Plan Starter,97400,30,Open,2026-11-10,2027-01-03
+D0292,R04,S10,Dorvane Foods Pty Ltd,Add-on Support,49100,70,Open,2026-11-10,2026-12-04
+D0293,R01,S02,Normere Textiles Pty Ltd,Plan Starter,14300,20,Open,2026-11-12,2027-01-26
+D0294,R05,S15,Marthorn Freight Pty Ltd,Add-on Support,27300,70,Open,2026-11-13,2027-01-04
+D0295,R04,S11,Rynley Textiles Pty Ltd,Plan Premium,22600,40,Open,2026-11-16,2026-12-11
+D0296,R03,S08,Lumvane Logistics Pty Ltd,Plan Premium,43300,60,Open,2026-11-16,2027-01-02
+D0297,R03,S07,Hesley Energy Pty Ltd,Add-on Support,28000,70,Open,2026-11-16,2027-01-16
+D0298,R01,S02,Bradane Systems Pty Ltd,Add-on Analytics,35000,40,Open,2026-11-17,2026-12-28
+D0299,R04,S11,Hesron Group,Plan Standard,26400,20,Open,2026-11-17,2027-03-05

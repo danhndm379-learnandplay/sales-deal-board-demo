@@ -155,3 +155,11 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Added for this project: never commit logins or keys
+.clasprc.json
+*credentials*.json
+*Keys*.json
+.env
+.env.*
+!.env.example

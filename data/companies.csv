@@ -1,0 +1,58 @@
+company_id,company_name,parent_company_id,region_id,account_type
+C001,Dorvik Group,,R03,Existing
+C002,Dorvik Freight Pty Ltd,C001,R05,Existing
+C003,Dorvik Systems Pty Ltd,C001,R01,Existing
+C004,Marron Group,,R04,New
+C005,Marron Textiles Pty Ltd,C004,R02,New
+C006,Marron Foods Pty Ltd,C004,R06,New
+C007,Rynley Group,,R05,Existing
+C008,Rynley Supplies Pty Ltd,C007,R05,Existing
+C009,Rynley Textiles Pty Ltd,C007,R04,Existing
+C010,Hesdane Group,,R05,Existing
+C011,Hesdane Publishing Pty Ltd,C010,R06,Existing
+C012,Hesdane Systems Pty Ltd,C010,R06,Existing
+C013,Hesdane Supplies Pty Ltd,C010,R03,Existing
+C014,Hesdane Labs Pty Ltd,C010,R04,Existing
+C015,Rynthorn Group,,R04,Existing
+C016,Rynthorn Systems Pty Ltd,C015,R01,Existing
+C017,Rynthorn Publishing Pty Ltd,C015,R03,Existing
+C018,Bradane Group,,R05,New
+C019,Bradane Packaging Pty Ltd,C018,R01,New
+C020,Bradane Systems Pty Ltd,C018,R01,New
+C021,Lumvane Group,,R01,Existing
+C022,Lumvane Logistics Pty Ltd,C021,R03,Existing
+C023,Lumvane Freight Pty Ltd,C021,R01,Existing
+C024,Solvik Group,,R03,Existing
+C025,Solvik Energy Pty Ltd,C024,R06,Existing
+C026,Solvik Systems Pty Ltd,C024,R05,Existing
+C027,Solvik Textiles Pty Ltd,C024,R05,Existing
+C028,Solvik Foods Pty Ltd,C024,R04,Existing
+C029,Hesron Group,,R04,New
+C030,Hesron Systems Pty Ltd,C029,R06,New
+C031,Hesron Logistics Pty Ltd,C029,R04,New
+C032,Hesron Machinery Pty Ltd,C029,R03,New
+C033,Solwell Group,,R04,Existing
+C034,Solwell Freight Pty Ltd,C033,R04,Existing
+C035,Solwell Machinery Pty Ltd,C033,R06,Existing
+C036,Solwell Logistics Pty Ltd,C033,R03,Existing
+C037,Solwell Publishing Pty Ltd,C033,R01,Existing
+C038,Dorvane Group,,R02,New
+C039,Dorvane Energy Pty Ltd,C038,R03,New
+C040,Dorvane Foods Pty Ltd,C038,R04,New
+C041,Dorvane Labs Pty Ltd,C038,R02,New
+C042,Dorvane Machinery Pty Ltd,C038,R01,New
+C043,Marthorn Group,,R05,Existing
+C044,Marthorn Freight Pty Ltd,C043,R05,Existing
+C045,Marthorn Machinery Pty Ltd,C043,R01,Existing
+C046,Vendane Logistics Pty Ltd,,R02,New
+C047,Kaldane Energy Pty Ltd,,R04,New
+C048,Fenwell Labs Pty Ltd,,R01,New
+C049,Paxron Freight Pty Ltd,,R04,New
+C050,Hesley Energy Pty Ltd,,R03,Existing
+C051,Torvik Publishing Pty Ltd,,R05,Existing
+C052,Torron Energy Pty Ltd,,R02,New
+C053,Venora Systems Pty Ltd,,R01,Existing
+C054,Normere Textiles Pty Ltd,,R01,Existing
+C055,Solron Freight Pty Ltd,,R01,Existing
+C056,Braora Textiles Pty Ltd,,R05,New
+C057,Venwell Textiles Pty Ltd,,R01,Existing

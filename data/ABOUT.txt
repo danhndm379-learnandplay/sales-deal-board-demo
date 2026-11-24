@@ -1,0 +1,5 @@
+Illustrative data.
+Every name, company and number in these files is made up.
+Created by generate_data.py with a fixed random seed.
+Fixed 'today' date: 2026-11-24.
+deals.csv holds planted mistakes on purpose; planted_problems.csv is the answer key.
