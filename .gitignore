@@ -166,3 +166,6 @@ vite.config.ts.timestamp-*
 
 # Python cache files
 __pycache__/
+
+# clasp link to the online script (holds the script ID)
+.clasp.json
