@@ -163,3 +163,6 @@ vite.config.ts.timestamp-*
 .env
 .env.*
 !.env.example
+
+# Python cache files
+__pycache__/

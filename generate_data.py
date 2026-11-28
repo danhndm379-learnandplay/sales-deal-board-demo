@@ -28,6 +28,9 @@ THE FILES IT WRITES (in the "data" folder)
                         firm it really is (this is how typed variants are fixed)
   planted_problems.csv  the answer key: which deal got which planted mistake
   ABOUT.txt             a short note saying the data is made up
+  ...plus the files for the newer tabs (products, targets, contacts, spend
+  history, won deal details, calling codes and test leads). The list and the
+  rules for those are at the top of extra_data.py.
 
 Same seed + same fixed "today" date = the same files every run.
 
@@ -39,6 +42,8 @@ import csv
 import random
 from datetime import date, timedelta
 from pathlib import Path
+
+import extra_data
 
 # ---------------------------------------------------------------------------
 # Settings (change here, not deep in the code)
@@ -645,6 +650,20 @@ def main():
         f"Fixed 'today' date: {TODAY.isoformat()}.\n"
         "deals.csv holds planted mistakes on purpose; planted_problems.csv is the answer key.\n",
         encoding="utf-8", newline="\n")
+
+    # data for the newer tabs; it only reads the data above and never changes it
+    firm_roots = {c[1].split()[0] for c in companies}
+    prospect_pool = [f"{root} {sector} {LEGAL_SUFFIX}"
+                     for root in sorted((a + b).capitalize()
+                                        for a in ROOT_START for b in ROOT_END)
+                     if root not in firm_roots
+                     for sector in SECTOR_WORDS]
+    extra_counts = extra_data.build_and_write(
+        SEED, TODAY, OUT_DIR, write_csv, regions, salespeople, companies,
+        deals, key, FIRST_NAMES,
+        [(a + b).capitalize() for a in SURNAME_START for b in SURNAME_END],
+        prospect_pool)
+    print("Extra files (rows):", extra_counts)
 
     print(f"Wrote {len(regions)} regions, {len(salespeople)} salespeople, "
           f"{len(companies)} companies, {len(deals)} deals "
