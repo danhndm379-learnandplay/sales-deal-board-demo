@@ -132,32 +132,57 @@ function buildTabPlan_(tables, L) {
     write: sheet => writeConfigTab_(sheet, L, configRows)
   });
 
+  // deal tabs (the regions and the saved copy of last week) share columns and types
+  const dealOptions = { textColumns: textCols.map(i => i + 1), numberColumns: numberCols.map(i => i + 1) };
+  const dealTab = (name, deals) => {
+    const rows = toNumbers_(deals, numberCols);
+    return {
+      name: name, rowCount: rows.length,
+      write: sheet => writeDataTab_(sheet, L, dealHeaders, rows, dealOptions)
+    };
+  };
+
   // one tab per region, holding that region's deals as typed
   tables.regions.rows.forEach(region => {
     const regionId = region[0], regionName = region[1];
-    const rows = tables.deals.rows
-      .filter(r => r[idCol] === regionId)
-      .map(r => r.map((v, i) => numberCols.indexOf(i) !== -1 ? Number(v) : v));
-    plan.push({
-      name: regionName, rowCount: rows.length, isRegion: true,
-      write: sheet => writeDataTab_(sheet, L, dealHeaders, rows,
-        { textColumns: textCols.map(i => i + 1), numberColumns: numberCols.map(i => i + 1) })
-    });
+    const tab = dealTab(regionName, tables.deals.rows.filter(r => r[idCol] === regionId));
+    tab.isRegion = true;
+    plan.push(tab);
   });
+
+  // the saved copy of last week's deals, used later for the weekly comparison
+  if (tables.deals_last_week.header.join(",") !== dealFields.join(",")) {
+    throw new Error("Last week's data columns do not match the Deal columns in ConfigStarter.js.");
+  }
+  plan.push(dealTab(tabName("last_week"), tables.deals_last_week.rows));
 
   // the master list: only headers for now, the combine step fills it later
   const masterHeaders = STARTER.masterColumns.map(c => c[1]);
   plan.push({ name: tabName("master"), rowCount: 0, write: sheet => writeDataTab_(sheet, L, masterHeaders, [], {}) });
 
-  // supporting tabs loaded straight from the CSV files (their own header text)
-  [["accounts", "companies"], ["name_map", "name_map"], ["salespeople", "salespeople"], ["answer_key", "planted_problems"]]
-    .forEach(pair => {
-      const table = tables[pair[1]];
-      plan.push({
-        name: tabName(pair[0]), rowCount: table.rows.length,
-        write: sheet => writeDataTab_(sheet, L, table.header, table.rows, {})
-      });
+  // tabs loaded straight from a data file (they keep the file's own header text)
+  STARTER.dataTabs.forEach(spec => {
+    const role = spec[0], table = tables[spec[1]];
+    const positions = names => names.map(n => {
+      const i = table.header.indexOf(n);
+      if (i === -1) throw new Error("The data for '" + spec[1] + "' has no column '" + n + "'.");
+      return i;
     });
+    const textAt = positions(spec[2]), numberAt = positions(spec[3]);
+    const rows = toNumbers_(table.rows, numberAt);
+    plan.push({
+      name: tabName(role), rowCount: rows.length,
+      write: sheet => writeDataTab_(sheet, L, table.header, rows,
+        { textColumns: textAt.map(i => i + 1), numberColumns: numberAt.map(i => i + 1) })
+    });
+  });
+
+  // the test leads: one row per lead, the whole lead kept as JSON text
+  const leadRows = loadSampleLeads_().map(lead => [lead.lead_id, JSON.stringify(lead)]);
+  plan.push({
+    name: tabName("lead_routing"), rowCount: leadRows.length,
+    write: sheet => writeDataTab_(sheet, L, STARTER.leadHeaders, leadRows, { textColumns: [1, 2] })
+  });
 
   // empty tabs that later steps fill, with headers only
   ["notes", "issues", "checks"].forEach(role => {
@@ -167,10 +192,55 @@ function buildTabPlan_(tables, L) {
     });
   });
 
-  // keep the order: Config, regions, master, accounts, name map, salespeople, notes, issues, answer key, checks
-  const order = [CONFIG_TAB_NAME].concat(tables.regions.rows.map(r => r[1]),
-    ["master", "accounts", "name_map", "salespeople", "notes", "issues", "answer_key", "checks"].map(tabName));
-  return order.map(name => plan.filter(p => p.name === name)[0]);
+  // tabs that a later step builds: banner and one line of text
+  STARTER.laterTabs.forEach(role => {
+    plan.push({
+      name: tabName(role), rowCount: 0,
+      write: sheet => writeDataTab_(sheet, L, [STARTER.laterTabText], [], {})
+    });
+  });
+
+  return orderPlan_(plan, tables.regions.rows.map(r => r[1]), tabName);
+}
+
+/**
+ * Copy the rows, turning the text in the chosen columns into real numbers.
+ * Why: the Sheet must be able to add these columns up.
+ */
+function toNumbers_(rows, numberAt) {
+  return rows.map(r => r.map((v, i) => numberAt.indexOf(i) !== -1 ? Number(v) : v));
+}
+
+/**
+ * The test leads that travel inside SetupData.js, with their count checked.
+ * Why: a half-pasted data file must be caught before anything is built.
+ */
+function loadSampleLeads_() {
+  if (typeof SAMPLE_LEADS === "undefined") {
+    throw new Error("SetupData.js is old or cut short: the test leads are missing. Paste the new file.");
+  }
+  if (SAMPLE_LEADS.length !== SETUP_DATA_META.sample_leads.rows) {
+    throw new Error("The test leads in SetupData.js look cut short.");
+  }
+  return SAMPLE_LEADS;
+}
+
+/**
+ * Put the tab plan in the order listed in tabOrder.
+ * Why: it also stops setup if a tab was left out of the order, or listed twice.
+ */
+function orderPlan_(plan, regionNames, tabName) {
+  let names = [];
+  STARTER.tabOrder.forEach(role => {
+    if (role === "regions") names = names.concat(regionNames);
+    else if (role === "config") names.push(CONFIG_TAB_NAME);
+    else names.push(tabName(role));
+  });
+  const ordered = names.map(name => plan.filter(p => p.name === name)[0]);
+  if (names.length !== plan.length || new Set(names).size !== names.length || ordered.some(p => !p)) {
+    throw new Error("The tab order in ConfigStarter.js does not match the tabs to build.");
+  }
+  return ordered;
 }
 
 /**
@@ -182,7 +252,7 @@ function confirmReplace_(names) {
     const ui = SpreadsheetApp.getUi();
     const answer = ui.alert("Rebuild the demo tabs?",
       "These tabs already exist and will be cleared and rebuilt:\n\n" + names.join(", ") +
-      "\n\nNotes, issues and checks on them will be lost.", ui.ButtonSet.YES_NO);
+      "\n\nAnything typed on them, including notes, will be lost.", ui.ButtonSet.YES_NO);
     return answer === ui.Button.YES;
   } catch (e) {
     throw new Error("Some tabs already exist. Open this Sheet in a browser tab and run setupDemo again, so it can ask you.");

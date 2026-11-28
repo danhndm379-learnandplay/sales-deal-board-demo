@@ -15,7 +15,10 @@ const CONFIG_TAB_NAME = "Config";   // the one tab name the code must know
 // The fixed names the engine relies on. These are the "contract" between the code
 // and the Config tab: you can change the TEXT next to them, not the names themselves.
 const REQUIRED_LAYOUT = ["banner_row", "header_row", "first_data_row", "banner_text", "demo_today"];
-const REQUIRED_TAB_ROLES = ["master", "accounts", "name_map", "salespeople", "notes", "issues", "answer_key", "checks"];
+const REQUIRED_TAB_ROLES = ["master", "accounts", "name_map", "salespeople", "notes", "issues", "answer_key", "checks",
+  "start_here", "products", "targets", "delivery_tracker", "pipeline_summary", "closed_won", "renewals",
+  "monthly_performance", "monthly_leaderboard", "new_business_leaderboard", "product_performance", "contacts",
+  "spend_history", "account_view", "hierarchy", "last_week", "weekly_comparison", "calling_codes", "lead_routing"];
 const REQUIRED_DEAL_FIELDS = ["deal_id", "region_id", "salesperson_id", "account_name_typed", "product",
   "deal_value", "close_probability", "status", "created_date", "expected_close_date"];
 const REQUIRED_RULES = ["status_won", "status_lost", "status_open", "probability_won", "probability_lost",

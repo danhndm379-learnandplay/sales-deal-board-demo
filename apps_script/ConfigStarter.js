@@ -29,8 +29,63 @@ const STARTER = {
     ["notes", "Notes", "Deal notes, saved by deal ID"],
     ["issues", "Issues", "Every problem the script finds in the region tabs"],
     ["answer_key", "Answer Key", "The planted problems, used only to check the script"],
-    ["checks", "Checks", "Pass or fail results"]
+    ["checks", "Checks", "Pass or fail results"],
+    ["start_here", "Start Here", "User guide and tab index"],
+    ["products", "Products", "Product list with category, list price and active flag"],
+    ["targets", "Targets", "Monthly target for each salesperson"],
+    ["delivery_tracker", "Delivery Tracker", "Contract dates and delivery follow-up for won deals"],
+    ["pipeline_summary", "Pipeline Summary", "Open deals by region"],
+    ["closed_won", "Closed Won", "List of won deals"],
+    ["renewals", "Renewals", "Contracts ending soon"],
+    ["monthly_performance", "Monthly Performance", "Salesperson results by month"],
+    ["monthly_leaderboard", "Monthly Leaderboard", "Ranking for a chosen month"],
+    ["new_business_leaderboard", "New Business Leaderboard", "Ranking on new accounts"],
+    ["product_performance", "Product Performance", "Product by salesperson"],
+    ["contacts", "Contacts", "Made-up customer contacts"],
+    ["spend_history", "Spend History", "Made-up yearly spend before the board started"],
+    ["account_view", "Account View", "One chosen firm"],
+    ["hierarchy", "Hierarchy", "Parent firms and subsidiaries"],
+    ["last_week", "Last Week", "Saved copy of last week's deals"],
+    ["weekly_comparison", "Weekly Comparison", "What changed since last week"],
+    ["calling_codes", "Calling Codes", "Made-up calling code, market and owner"],
+    ["lead_routing", "Lead Routing", "Test leads and where each one goes"]
   ],
+
+  // The order of the tabs at the bottom of the Sheet, by role. "regions" = all region tabs.
+  tabOrder: [
+    "start_here", "config", "regions",
+    "master", "closed_won", "pipeline_summary", "renewals",
+    "monthly_performance", "monthly_leaderboard", "new_business_leaderboard", "product_performance", "targets",
+    "products", "delivery_tracker",
+    "accounts", "contacts", "spend_history", "account_view", "hierarchy",
+    "last_week", "weekly_comparison",
+    "calling_codes", "lead_routing",
+    "salespeople", "name_map", "notes", "issues", "checks", "answer_key"
+  ],
+
+  // Tabs filled straight from a data file:
+  // [role, data table, columns kept as plain text, columns shown with thousands separators]
+  dataTabs: [
+    ["accounts", "companies", [], []],
+    ["name_map", "name_map", [], []],
+    ["salespeople", "salespeople", [], []],
+    ["answer_key", "planted_problems", [], []],
+    ["products", "products", [], ["list_price"]],
+    ["targets", "targets", ["month"], ["target_value"]],
+    ["contacts", "contacts", [], []],
+    ["spend_history", "spend_history", [], ["spend"]],
+    ["delivery_tracker", "won_deal_details",
+      ["contract_start_date", "contract_end_date", "delivery_due_date"], []],
+    ["calling_codes", "calling_codes", ["calling_code"], []]
+  ],
+
+  // Tabs that a later step builds. For now they hold only the banner and one line.
+  laterTabs: [
+    "start_here", "pipeline_summary", "closed_won", "renewals", "monthly_performance",
+    "monthly_leaderboard", "new_business_leaderboard", "product_performance",
+    "account_view", "hierarchy", "weekly_comparison"
+  ],
+  laterTabText: "Built in a later step",
 
   // [Deal columns]: the columns of every region tab, in order. The script finds columns by header text.
   // field = the fixed internal name, header = the text shown on the tab, type = how values are stored
@@ -99,6 +154,9 @@ const STARTER = {
     ["impossible_date", "flag", "A date that does not exist on a calendar"],
     ["won_but_probability_not_100", "flag", "Won deal whose probability is not the won probability"]
   ],
+
+  // Headers of the test leads tab (one lead per row, kept as JSON text)
+  leadHeaders: ["Lead ID", "Lead (JSON)"],
 
   // Headers for tabs the script fills later (they only get headers at setup)
   placeholderHeaders: {

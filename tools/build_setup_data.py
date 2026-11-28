@@ -15,6 +15,7 @@ Uses only Python's built-in library. Nothing to install.
 """
 
 import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -30,7 +31,17 @@ TABLES = [
     ("deals", "deals.csv"),
     ("name_map", "name_map.csv"),
     ("planted_problems", "planted_problems.csv"),
+    ("deals_last_week", "deals_last_week.csv"),
+    ("products", "products.csv"),
+    ("targets", "targets.csv"),
+    ("contacts", "contacts.csv"),
+    ("spend_history", "spend_history.csv"),
+    ("won_deal_details", "won_deal_details.csv"),
+    ("calling_codes", "calling_codes.csv"),
 ]
+# The test leads are JSON, not CSV, so they are copied in separately.
+# lead_expected.csv is left out on purpose: it is only for testing.
+LEADS_FILE = "sample_leads.json"
 
 
 def read_lines(path):
@@ -73,15 +84,25 @@ def build_text():
         digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
         meta.append(f'  {js_name}: {{ rows: {len(lines) - 1}, sha256: "{digest}" }}')
 
+    # the test leads: JSON text is also valid JavaScript, so it is copied as is
+    _, leads_text = read_lines(DATA_DIR / LEADS_FILE)
+    if not leads_text.isascii():
+        sys.exit(f"{LEADS_FILE}: holds a character that is not plain ASCII")
+    leads = json.loads(leads_text)
+    leads_digest = hashlib.sha256(leads_text.encode("utf-8")).hexdigest()
+    meta.append(f'  sample_leads: {{ rows: {len(leads)}, sha256: "{leads_digest}" }}')
+
     return (
         "/**\n"
         " * GENERATED FILE. Do not edit by hand.\n"
-        " * Made by tools/build_setup_data.py from the CSV files in the data folder.\n"
+        " * Made by tools/build_setup_data.py from the files in the data folder.\n"
         " * ILLUSTRATIVE DATA ONLY: every name and number below is made up.\n"
         " * Each entry is one CSV file, one line per row (the first line is the header).\n"
         " */\n"
         "const SETUP_DATA = {\n" + ",\n".join(parts) + "\n};\n\n"
-        "// Row counts (without the header) and fingerprints of the CSV files this file was made from.\n"
+        "// The test leads, copied from sample_leads.json.\n"
+        "const SAMPLE_LEADS = " + leads_text.rstrip("\n") + ";\n\n"
+        "// Row counts (without the header) and fingerprints of the files this file was made from.\n"
         "const SETUP_DATA_META = {\n" + ",\n".join(meta) + "\n};\n"
     )
 

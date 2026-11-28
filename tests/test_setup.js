@@ -1,5 +1,5 @@
 /**
- * OFFLINE TESTS FOR THE SETUP SCRIPT (step 2)
+ * OFFLINE TESTS FOR THE SETUP SCRIPT (steps 2 and 4a)
  *
  * What this does: runs the real files in apps_script/ against a small pretend Google
  * Sheet (a "mock") inside plain Node, and checks the result against the CSV files.
@@ -74,6 +74,7 @@ class MockSheet {
       v = v === "" ? "" : String(v);
     } else if (typeof v === "string") {
       if (/^-?\d+(\.\d+)?$/.test(v)) v = Number(v);
+      else if (/^\d{4}-\d{2}$/.test(v)) v = new Date(v + "-01T00:00:00Z");
       else if (/^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(v + "T00:00:00Z").getTime())
                && new Date(v + "T00:00:00Z").toISOString().slice(0, 10) === v) v = new Date(v + "T00:00:00Z");
     }
@@ -141,7 +142,7 @@ function makeEnv(startSheets = ["Sheet1"], answers = []) {
     console: { log: msg => logs.push(String(msg)) }
   });
   const code = SCRIPT_FILES.map(f => fs.readFileSync(path.join(ROOT, "apps_script", f), "utf8")).join("\n") +
-    "\n;globalThis.API = { setupDemo, readConfig_, validateConfig_, assertConfigOk_, onOpen, STARTER, SETUP_DATA, SETUP_DATA_META };";
+    "\n;globalThis.API = { setupDemo, readConfig_, validateConfig_, assertConfigOk_, onOpen, STARTER, SETUP_DATA, SETUP_DATA_META, SAMPLE_LEADS };";
   vm.runInContext(code, context);
   return { ss, api: context.API, alerts, menus, logs, context };
 }
@@ -156,8 +157,18 @@ function readCsv(name) {
 const regions = readCsv("regions.csv").slice(1);
 const dealsCsv = readCsv("deals.csv");
 const dealHeader = dealsCsv[0], dealRows = dealsCsv.slice(1);
-const EXPECTED_ORDER = ["Config"].concat(regions.map(r => r[1]),
-  ["All Deals", "Accounts", "Name Map", "Salespeople", "Notes", "Issues", "Answer Key", "Checks"]);
+// typed out here on purpose, so the test does not trust the script's own list
+const EXPECTED_ORDER = ["Start Here", "Config"].concat(regions.map(r => r[1]), [
+  "All Deals", "Closed Won", "Pipeline Summary", "Renewals",
+  "Monthly Performance", "Monthly Leaderboard", "New Business Leaderboard", "Product Performance", "Targets",
+  "Products", "Delivery Tracker",
+  "Accounts", "Contacts", "Spend History", "Account View", "Hierarchy",
+  "Last Week", "Weekly Comparison",
+  "Calling Codes", "Lead Routing",
+  "Salespeople", "Name Map", "Notes", "Issues", "Checks", "Answer Key"]);
+const LATER_TABS = ["Start Here", "Pipeline Summary", "Closed Won", "Renewals", "Monthly Performance",
+  "Monthly Leaderboard", "New Business Leaderboard", "Product Performance", "Account View", "Hierarchy",
+  "Weekly Comparison"];
 
 /** Rows of a tab below the header row, as arrays. */
 function dataRows(sheet, headerRow = 2) {
@@ -174,11 +185,12 @@ function dataRows(sheet, headerRow = 2) {
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 
-test("first run builds 15 tabs in the right order and removes the blank Sheet1", () => {
+test("first run builds 34 tabs in the right order and removes the blank Sheet1", () => {
   const { ss, api, alerts } = makeEnv();
   api.setupDemo();
   assert.deepStrictEqual(ss.getSheets().map(s => s.name), EXPECTED_ORDER);
-  assert.strictEqual(EXPECTED_ORDER.length, 15);
+  assert.strictEqual(EXPECTED_ORDER.length, 34);
+  assert.strictEqual(new Set(EXPECTED_ORDER).size, 34);
   assert.strictEqual(alerts.length, 0, "a first run must not ask anything");
 });
 
@@ -257,6 +269,81 @@ test("supporting tabs match their CSV files cell by cell", () => {
   assert.strictEqual(dataRows(ss.getSheetByName("Name Map")).length, 67);
   assert.strictEqual(dataRows(ss.getSheetByName("Salespeople")).length, 18);
   assert.strictEqual(dataRows(ss.getSheetByName("Answer Key")).length, 35);
+});
+
+test("new data tabs match their files cell by cell, with the right types", () => {
+  const { ss, api } = makeEnv();
+  api.setupDemo();
+  // [tab, file, rows expected, columns that must be real numbers]
+  [["Products", "products.csv", 6, ["list_price"]],
+   ["Targets", "targets.csv", 216, ["target_value"]],
+   ["Contacts", "contacts.csv", 120, []],
+   ["Spend History", "spend_history.csv", 171, ["year", "spend"]],
+   ["Delivery Tracker", "won_deal_details.csv", 131, []],
+   ["Calling Codes", "calling_codes.csv", 12, []]]
+    .forEach(([tab, file, count, numberNames]) => {
+      const csv = readCsv(file);
+      const sheet = ss.getSheetByName(tab);
+      assert.deepStrictEqual(csv[0].map((_, c) => sheet.get(2, c + 1)), csv[0], tab + " header");
+      const rows = dataRows(sheet);
+      assert.strictEqual(rows.length, count, tab + " row count");
+      assert.strictEqual(csv.length - 1, count, file + " row count");
+      rows.forEach((row, i) => csv[0].forEach((field, c) => {
+        const want = numberNames.includes(field) ? Number(csv[i + 1][c]) : csv[i + 1][c];
+        assert.strictEqual(row[c], want, `${tab} row ${i + 1} ${field}`);
+      }));
+    });
+});
+
+test("Last Week holds last week's 299 deals with the region tab headers", () => {
+  const { ss, api } = makeEnv();
+  api.setupDemo();
+  const csv = readCsv("deals_last_week.csv");
+  const sheet = ss.getSheetByName("Last Week");
+  const regionSheet = ss.getSheetByName(regions[0][1]);
+  assert.deepStrictEqual(csv[0].map((_, c) => sheet.get(2, c + 1)), csv[0].map((_, c) => regionSheet.get(2, c + 1)));
+  const rows = dataRows(sheet);
+  assert.strictEqual(rows.length, 299);
+  rows.forEach((row, i) => csv[0].forEach((field, c) => {
+    const isNumber = field === "deal_value" || field === "close_probability";
+    assert.strictEqual(row[c], isNumber ? Number(csv[i + 1][c]) : csv[i + 1][c], `row ${i + 1} ${field}`);
+  }));
+});
+
+test("Lead Routing holds the 6 test leads, and the expected answers stay out of the Sheet", () => {
+  const { ss, api } = makeEnv();
+  api.setupDemo();
+  const leads = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "sample_leads.json"), "utf8"));
+  const rows = dataRows(ss.getSheetByName("Lead Routing"));
+  assert.strictEqual(rows.length, 6);
+  rows.forEach((row, i) => {
+    assert.strictEqual(row[0], leads[i].lead_id);
+    assert.deepStrictEqual(JSON.parse(row[1]), leads[i]);
+  });
+  const everything = ss.snapshot();
+  assert.ok(everything.indexOf("Needs review") === -1 && everything.indexOf("expected_result") === -1);
+});
+
+test("tabs built in a later step hold only the banner and one line", () => {
+  const { ss, api } = makeEnv();
+  api.setupDemo();
+  assert.strictEqual(LATER_TABS.length, 11);
+  LATER_TABS.forEach(tab => {
+    const sheet = ss.getSheetByName(tab);
+    assert.strictEqual(sheet.getLastRow(), 2, tab);
+    assert.strictEqual(sheet.getLastColumn(), 1, tab);
+    assert.strictEqual(sheet.get(2, 1), "Built in a later step", tab);
+  });
+});
+
+test("an old 15-tab Sheet is upgraded to 34 tabs after one question", () => {
+  const old = ["Config"].concat(regions.map(r => r[1]),
+    ["All Deals", "Accounts", "Name Map", "Salespeople", "Notes", "Issues", "Answer Key", "Checks"]);
+  const { ss, api, alerts } = makeEnv(old);
+  old.forEach(name => ss.getSheetByName(name).set(1, 1, "old content"));
+  api.setupDemo();
+  assert.strictEqual(alerts.length, 1);
+  assert.deepStrictEqual(ss.getSheets().map(s => s.name), EXPECTED_ORDER);
 });
 
 test("later-step tabs have only their headers", () => {
@@ -358,7 +445,15 @@ test("cut-short embedded data stops setup before anything is built", () => {
 test("SetupData.js matches the CSV files (row counts and fingerprints)", () => {
   const { api } = makeEnv();
   const names = { regions: "regions.csv", salespeople: "salespeople.csv", companies: "companies.csv",
-    deals: "deals.csv", name_map: "name_map.csv", planted_problems: "planted_problems.csv" };
+    deals: "deals.csv", name_map: "name_map.csv", planted_problems: "planted_problems.csv",
+    deals_last_week: "deals_last_week.csv", products: "products.csv", targets: "targets.csv",
+    contacts: "contacts.csv", spend_history: "spend_history.csv", won_deal_details: "won_deal_details.csv",
+    calling_codes: "calling_codes.csv" };
+  assert.deepStrictEqual(Object.keys(api.SETUP_DATA).sort(), Object.keys(names).sort());
+  const leadsText = fs.readFileSync(path.join(ROOT, "data", "sample_leads.json"), "utf8").replace(/\r\n/g, "\n");
+  assert.strictEqual(api.SETUP_DATA_META.sample_leads.sha256,
+    crypto.createHash("sha256").update(leadsText).digest("hex"), "leads fingerprint");
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(api.SAMPLE_LEADS)), JSON.parse(leadsText));
   Object.keys(names).forEach(key => {
     const text = fs.readFileSync(path.join(ROOT, "data", names[key]), "utf8").replace(/\r\n/g, "\n");
     assert.strictEqual(api.SETUP_DATA_META[key].sha256, crypto.createHash("sha256").update(text).digest("hex"), key + " fingerprint");
@@ -371,7 +466,8 @@ test("no region or tab name is written inside the engine code", () => {
   ["Setup.js", "Config.js", "Menu.js"].forEach(file => {
     const code = fs.readFileSync(path.join(ROOT, "apps_script", file), "utf8");
     regions.forEach(r => assert.ok(code.indexOf(r[1]) === -1, `${file} must not contain the region name ${r[1]}`));
-    ["All Deals", "Name Map", "Answer Key"].forEach(name => assert.ok(code.indexOf(name) === -1, `${file} must not contain '${name}'`));
+    ["All Deals", "Name Map", "Answer Key", "Delivery Tracker", "Lead Routing", "Calling Codes",
+      "Spend History", "Last Week", "Start Here"].forEach(name => assert.ok(code.indexOf(name) === -1, `${file} must not contain '${name}'`));
   });
 });
 
