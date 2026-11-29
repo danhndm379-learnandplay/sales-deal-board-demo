@@ -17,14 +17,15 @@ const CONFIG_TAB_NAME = "Config";   // the one tab name the code must know
 const REQUIRED_LAYOUT = ["banner_row", "header_row", "first_data_row", "banner_text", "demo_today"];
 const REQUIRED_TAB_ROLES = ["master", "accounts", "name_map", "salespeople", "notes", "issues", "answer_key", "checks",
   "start_here", "products", "targets", "delivery_tracker", "pipeline_summary", "closed_won", "renewals",
-  "monthly_performance", "monthly_leaderboard", "new_business_leaderboard", "product_performance", "contacts",
+  "monthly_results", "monthly_leaderboard", "new_client_ranking", "sales_by_product", "contacts",
   "spend_history", "account_view", "hierarchy", "last_week", "weekly_comparison", "calling_codes", "lead_routing"];
 const REQUIRED_DEAL_FIELDS = ["deal_id", "region_id", "salesperson_id", "account_name_typed", "product",
   "deal_value", "close_probability", "status", "created_date", "expected_close_date"];
 const REQUIRED_RULES = ["status_won", "status_lost", "status_open", "probability_won", "probability_lost",
-  "open_probability_min", "open_probability_max", "tag_new", "tag_existing", "unassigned_label", "duplicate_fields"];
+  "open_probability_min", "open_probability_max", "tag_new", "tag_existing", "unassigned_label", "duplicate_fields", "name_ending_to_ignore"];
 const REQUIRED_PROBLEM_TYPES = ["repeated_deal", "typed_name_variant", "missing_owner", "close_before_created",
-  "impossible_date", "won_but_probability_not_100", "open_past_expected_close"];
+  "impossible_date", "won_but_probability_not_100", "open_past_expected_close",
+  "unknown_name", "unknown_owner", "unknown_status", "probability_out_of_range", "bad_value", "duplicate_deal_id"];
 const ALLOWED_ACTIONS = ["remove", "fix", "flag"];
 const ALLOWED_DIRECTIONS = ["asc", "desc"];
 
@@ -162,6 +163,9 @@ function validateConfig_(cfg, ss) {
   // [Master columns]
   const masterHeaders = cfg.masterColumns.map(c => c.header);
   if (cfg.masterColumns.length === 0) bad("Master columns: the list is empty.");
+  ["deal_id", "note"].forEach(field => {
+    if (!cfg.masterColumns.some(c => c.field === field)) bad("Master columns: the field '" + field + "' is needed (notes depend on it).");
+  });
   if (new Set(masterHeaders).size !== masterHeaders.length) bad("Master columns: two columns have the same header text.");
 
   // [Rules]

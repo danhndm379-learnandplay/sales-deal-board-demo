@@ -9,6 +9,10 @@
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu("Deal Board")
-    .addItem("Set up demo (one time)", "setupDemo")
+    .addItem("Refresh now", "refreshBoard")
+    .addItem("Also update after rows are deleted (switch on once)", "turnOnRowUpdates")
+    .addItem("Switch that off", "turnOffRowUpdates")
+    .addSeparator()
+    .addItem("Set up demo (clears and rebuilds the tabs)", "setupDemo")
     .addToUi();
 }

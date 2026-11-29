@@ -37,10 +37,10 @@ const STARTER = {
     ["pipeline_summary", "Pipeline Summary", "Open deals by region"],
     ["closed_won", "Closed Won", "List of won deals"],
     ["renewals", "Renewals", "Contracts ending soon"],
-    ["monthly_performance", "Monthly Performance", "Salesperson results by month"],
+    ["monthly_results", "Monthly Results", "Salesperson results by month"],
     ["monthly_leaderboard", "Monthly Leaderboard", "Ranking for a chosen month"],
-    ["new_business_leaderboard", "New Business Leaderboard", "Ranking on new accounts"],
-    ["product_performance", "Product Performance", "Product by salesperson"],
+    ["new_client_ranking", "New Client Ranking", "Ranking on new accounts"],
+    ["sales_by_product", "Sales by Product", "Product by salesperson"],
     ["contacts", "Contacts", "Made-up customer contacts"],
     ["spend_history", "Spend History", "Made-up yearly spend before the board started"],
     ["account_view", "Account View", "One chosen firm"],
@@ -53,13 +53,12 @@ const STARTER = {
 
   // The order of the tabs at the bottom of the Sheet, by role. "regions" = all region tabs.
   tabOrder: [
-    "start_here", "config", "regions",
+    "start_here", "config", "products", "sales_by_product", "weekly_comparison", "monthly_results",
+    "regions",
     "master", "closed_won", "pipeline_summary", "renewals",
-    "monthly_performance", "monthly_leaderboard", "new_business_leaderboard", "product_performance", "targets",
-    "products", "delivery_tracker",
+    "monthly_leaderboard", "new_client_ranking", "targets", "delivery_tracker",
     "accounts", "contacts", "spend_history", "account_view", "hierarchy",
-    "last_week", "weekly_comparison",
-    "calling_codes", "lead_routing",
+    "last_week", "calling_codes", "lead_routing",
     "salespeople", "name_map", "notes", "issues", "checks", "answer_key"
   ],
 
@@ -81,8 +80,8 @@ const STARTER = {
 
   // Tabs that a later step builds. For now they hold only the banner and one line.
   laterTabs: [
-    "start_here", "pipeline_summary", "closed_won", "renewals", "monthly_performance",
-    "monthly_leaderboard", "new_business_leaderboard", "product_performance",
+    "start_here", "pipeline_summary", "closed_won", "renewals", "monthly_results",
+    "monthly_leaderboard", "new_client_ranking", "sales_by_product",
     "account_view", "hierarchy", "weekly_comparison"
   ],
   laterTabText: "Built in a later step",
@@ -134,7 +133,8 @@ const STARTER = {
     ["tag_existing", "Existing", "Tag for a firm we have sold to before"],
     ["unassigned_label", "UNASSIGNED", "Owner shown when a deal has no owner"],
     ["duplicate_fields", "region_id,salesperson_id,account_name_typed,product,deal_value,created_date,expected_close_date",
-      "Two deals that match on all of these fields are the same deal entered twice"]
+      "Two deals that match on all of these fields are the same deal entered twice"],
+    ["name_ending_to_ignore", "Pty Ltd", "Company ending that is ignored when matching typed names"]
   ],
 
   // [Sorting]: how All Deals is ordered (1 = first)
@@ -153,7 +153,14 @@ const STARTER = {
     ["close_before_created", "flag", "Expected close date is before the created date"],
     ["impossible_date", "flag", "A date that does not exist on a calendar"],
     ["won_but_probability_not_100", "flag", "Won deal whose probability is not the won probability"],
-    ["open_past_expected_close", "flag", "Open deal whose expected close date is before the demo's today"]
+    ["open_past_expected_close", "flag", "Open deal whose expected close date is before the demo's today"],
+    // the next ones are not planted in the demo data; they catch mistakes made while editing
+    ["unknown_name", "flag", "Company name that matches no firm"],
+    ["unknown_owner", "flag", "Owner ID that matches no salesperson"],
+    ["unknown_status", "flag", "Status that is not one of the status words"],
+    ["probability_out_of_range", "flag", "Probability that does not fit the status"],
+    ["bad_value", "flag", "Deal value that is not a number of zero or more"],
+    ["duplicate_deal_id", "flag", "Two different deals use the same deal ID"]
   ],
 
   // Headers of the test leads tab (one lead per row, kept as JSON text)

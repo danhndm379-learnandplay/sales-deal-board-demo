@@ -1,98 +1,71 @@
-# How to set up the demo Sheet (steps 2 and 4a)
+# How to set up the demo Sheet and try the live updating
 
 Illustrative data. Every name and number in this demo is made up.
 
-This takes about 10 minutes. You paste 6 files into Google's script editor and press one button. You do not need to install anything. Pushing to GitHub does **not** change a Google Sheet: the Sheet changes only after you paste the files and run setup.
+Pushing to GitHub does **not** change a Google Sheet. The Sheet changes only after the script files are in it and `setupDemo` has run.
 
-## What you need
+## 1. Put the script files in the Sheet
 
-- A Google account.
-- The 6 files in the `apps_script` folder of this repo:
-  `appsscript.json`, `ConfigStarter.js`, `Config.js`, `SetupData.js`, `Setup.js`, `Menu.js`.
+The 9 files in the `apps_script` folder:
+`appsscript.json`, `ConfigStarter.js`, `Config.js`, `SetupData.js`, `Setup.js`, `Menu.js`, `Engine.js`, `Refresh.js`, `Triggers.js`.
 
-To copy a file from GitHub, open it and click the **Copy raw file** button (two overlapping squares, top right of the file). Use it for `SetupData.js` in particular, because the file is long.
+They can be sent with `clasp` (Google's command-line tool), or pasted by hand:
 
-## A. New Sheet
+1. In the Sheet, open **Extensions, then Apps Script**.
+2. For each `.js` file: open the file with the same name in the editor, or click `+`, **Script**, and type the name without an extension (`Engine`, `Refresh` and `Triggers` are new). Select all the text, paste the new text and save.
+3. To copy a file from GitHub, click **Copy raw file** (two overlapping squares, top right). Use it for `SetupData.js` in particular, because the file is long.
 
-1. Go to Google Sheets and create a **blank** Sheet. Name it `Sales deal board demo (Illustrative data)`. Do not share it.
-2. In the Sheet, open **Extensions, then Apps Script**. A new tab opens with the script editor.
-3. **Show the settings file.** Click the gear icon (Project Settings) on the left. Tick **Show "appsscript.json" manifest file in editor**. Go back to the editor with the `<>` icon.
-4. Open `appsscript.json` in the file list. Select all its text and replace it with the text of `appsscript.json` from this repo. Save (the disk icon).
-5. **Remove the starter file.** The editor starts with a file called `Code.gs` that holds an empty `myFunction`. Delete it (the three dots next to it, then Delete).
-6. **Add the 5 script files, one at a time.** Click the `+` next to Files, choose **Script**, type the name WITHOUT an extension, press Enter, then select all text and paste the matching file. Use these names exactly:
-   `ConfigStarter`, `Config`, `SetupData`, `Setup`, `Menu`.
-   The editor adds `.gs` itself. Save after each paste.
-7. Go to **Run setup** below.
+## 2. Run setup once
 
-## B. You already set up the 15-tab Sheet
+1. Setup **clears every tab it builds**, including anything typed on them.
+2. In the script editor choose **`setupDemo`** in the function list and click **Run**.
+3. The first time, Google asks for permission. Click **Review permissions** and choose your account. If you see "Google hasn't verified this app", click **Advanced**, then **Go to (project name)**, then **Allow**. The script only works on this one Sheet.
+4. If tabs already exist, a question appears on the Sheet's browser tab. Click **Yes**.
+5. Wait about a minute. A message says: "Setup complete: 34 tabs, 906 deals in 6 region tabs."
 
-Setup **clears every tab it builds**, including anything you typed. Use a Sheet with no work you need.
+## 3. What you should see
 
-1. Open the Sheet, then **Extensions, then Apps Script**.
-2. In each of these 4 files, select all the old text, paste the new text and save: `ConfigStarter`, `Config`, `SetupData`, `Setup`. (`Menu` and `appsscript.json` did not change.)
-3. Go to **Run setup** below. It asks before it clears anything. Switch to the Sheet's browser tab to see the question, then click **Yes**.
+34 tabs. The main ones:
 
-## Run setup
-
-1. In the function list at the top (it may say `onOpen` or `myFunction`), choose **`setupDemo`**, then click **Run**.
-2. Google asks for permission the first time. This is normal for your own script:
-   - Click **Review permissions**, choose your account.
-   - If you see "Google hasn't verified this app", click **Advanced**, then **Go to (project name) (unsafe)**, then **Allow**.
-   - The script only reads and writes this one Sheet.
-3. Wait. This can take a minute or so. Go back to the Sheet tab. You should see a small message "Setup complete: 34 tabs, 906 deals in 6 region tabs."
-
-## What you should see
-
-34 tabs, in this order. To see them as a list, click the **All Sheets** button (three lines) at the bottom left.
-
-| Group | Tabs |
-|---|---|
-| Front | `Start Here`, `Config` |
-| Regions | `Aldermoor`, `Brightvale`, `Coralreach`, `Dunmere`, `Eastholm`, `Fernhaven` |
-| Deals | `All Deals`, `Closed Won`, `Pipeline Summary`, `Renewals` |
-| Performance | `Monthly Performance`, `Monthly Leaderboard`, `New Business Leaderboard`, `Product Performance`, `Targets` |
-| Admin | `Products`, `Delivery Tracker` |
-| Customers | `Accounts`, `Contacts`, `Spend History`, `Account View`, `Hierarchy` |
-| History | `Last Week`, `Weekly Comparison` |
-| Routing | `Calling Codes`, `Lead Routing` |
-| Support | `Salespeople`, `Name Map`, `Notes`, `Issues`, `Checks`, `Answer Key` |
-
-| Tab | Rows of data |
+| Tab | What it holds after setup |
 |---|---|
 | Six region tabs, together | 906 deals |
-| Last Week | 892 |
-| Targets | 216 |
-| Spend History | 183 |
-| Delivery Tracker | 450 |
-| Contacts | 126 |
-| Name Map | 68 |
-| Accounts | 61 |
-| Answer Key | 41 |
-| Salespeople | 18 |
-| Calling Codes | 12 |
-| Products, Lead Routing | 6 each |
-| All Deals, Notes, Issues, Checks | headings only (part 4b and later fill them) |
-| The other 11 tabs | the line "Built in a later step" |
+| `All Deals` | 900 deals (6 repeats left out), highest close probability first, a link on every row. The banner says "Last updated" |
+| `Issues` | 41 problems, the same as `Answer Key` |
+| `Checks` | 8 checks, all PASS |
+| `Notes` | empty until you type a note |
+| 11 report tabs | the line "Built in a later step" |
 
-Data starts in row 3, so a tab with 216 rows ends at row 218. Every tab has the banner "Illustrative data" in row 1.
+Other data rows: `Last Week` 892, `Targets` 216, `Spend History` 183, `Delivery Tracker` 450, `Contacts` 126, `Name Map` 68, `Accounts` 61, `Salespeople` 18, `Calling Codes` 12.
 
-## Spot checks
+## 4. Try the live updating
 
-- `Targets`: cell B3 shows `2025-12`, not a full date.
-- `Calling Codes`: cell A3 shows `99901`, with no comma.
-- `Spend History`: the year shows as `2023`, not `2,023`.
-- `Lead Routing`: column B shows text that starts with `{`.
+1. **Change a probability.** On a region tab, change an open deal's `Close probability (%)` to 90. The region tab re-sorts, and `All Deals` shows the new value and position. This takes a few seconds.
+2. **Open the source.** On `All Deals`, click **Open row**. It jumps to that deal on its region tab.
+3. **Type a note** in the `Note` column of `All Deals`. A message says it was saved. Check the `Notes` tab.
+4. **Move that deal.** Change its probability on the region tab. The note moves with the deal.
+5. **Enter a deal twice.** Copy a deal row to the bottom of its region tab and give it a new Deal ID. `All Deals` does not count it, and `Issues` lists it as a repeat.
+6. **Deleted rows (switch on once).** Choose **Deal Board > Also update after rows are deleted**, allow the permission, then delete the copy you made.
+7. **If something looks out of date,** choose **Deal Board > Refresh now**.
 
-## What to send back
+After you edit deals, two checks about planted problems may show FAIL. That is expected: they compare with the demo data as first loaded. Run `setupDemo` again to reset the demo.
 
-1. A screenshot of the **All Sheets** list.
-2. A screenshot of the **Execution log** (in the script editor, click **Execution log** after the run).
-3. Whether each spot check passed.
-4. Any red error message, copied as text.
+## 5. What to send back
+
+1. A screenshot of the `Checks` tab after setup.
+2. Whether each of the steps in part 4 worked.
+3. Any red error message, copied as text.
 
 ## If something goes wrong
 
-- **"Some tabs already exist..."**: open the Sheet in its own browser tab and run `setupDemo` again. It asks before it clears anything.
-- **"SetupData.js is missing"** or **"old or cut short"**: paste the new `SetupData` file again, using Copy raw file.
-- **"Config tab problems"** or an error naming a missing tab: check that all of the files you pasted are the new versions.
-- **Run again any time.** `setupDemo` rebuilds the same Sheet. It asks first, and anything you typed on those tabs is lost.
+- **"NOT UPDATED" in the `All Deals` banner:** the message after it says what to fix, usually a setting on the `Config` tab. The list below it is the last good one.
+- **"Another update is still running":** wait a few seconds, then choose **Deal Board > Refresh now**.
+- **"SetupData.js is missing"** or **"old or cut short":** add the new `SetupData` file again.
+- **"Config tab problems" or a missing tab:** check that all the files are the new versions, then run `setupDemo`.
+- **No Deal Board menu:** reload the Sheet's browser tab.
+
+## Limits
+
+- Edits made by another script or a connected program start no trigger. Use **Refresh now**.
+- A view-only visitor cannot edit, so they see the finished list but not the updating. A short recording shows it.
+- If a note is typed in the second or so while the list is rebuilding, check that it landed on the right deal.

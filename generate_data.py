@@ -227,7 +227,7 @@ def make_companies(rng, regions):
     A parent or stand-alone firm has a blank parent_company_id. A subsidiary
     points at its parent's company_id and has the same New or Existing tag.
     Why: the demo needs a parent and subsidiary tree for the roll-up, and a
-    New or Existing tag for the new-business leaderboard.
+    New or Existing tag for the new-client ranking.
     """
     all_roots = sorted(a + b for a in ROOT_START for b in ROOT_END)
     roots = rng.sample(all_roots, N_PARENTS + N_STANDALONE)
@@ -241,7 +241,7 @@ def make_companies(rng, regions):
 
     def pick_type():
         # Randomly tag a firm "New" (about 35 percent) or "Existing".
-        # Why: the new-business leaderboard only counts New accounts.
+        # Why: the new-client ranking only counts New accounts.
         return "New" if rng.random() < SHARE_NEW_ACCOUNTS else "Existing"
 
     for root in roots[:N_PARENTS]:

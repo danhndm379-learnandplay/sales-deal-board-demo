@@ -64,10 +64,13 @@ function setupDemo() {
   const problems = validateConfig_(readConfig_(ss), ss);
   if (problems.length > 0) throw new Error("The new Config tab has problems:\n- " + problems.join("\n- "));
 
+  // build the combined list straight away, so the Sheet is complete after one run
+  const boardMessage = refreshBoard_(ss);
+
   ss.setActiveSheet(ss.getSheetByName(CONFIG_TAB_NAME));
   const message = "Setup complete: " + plan.length + " tabs, " + regionTotal + " deals in " +
     plan.filter(p => p.isRegion).length + " region tabs.";
-  console.log(message + "\n" + summary.join("\n"));
+  console.log(message + "\n" + boardMessage + "\n" + summary.join("\n"));
   ss.toast(message + " See the execution log for row counts.", "Deal Board", 10);
   return message;
 }

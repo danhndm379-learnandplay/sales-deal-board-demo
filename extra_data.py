@@ -87,7 +87,7 @@ def make_targets(rng, salespeople):
     """One target per salesperson per month, between 30,000 and 60,000.
 
     Each person has a usual level, and each month moves a little around it.
-    Why: Monthly Performance compares won value with these targets.
+    Why: Monthly Results compares won value with these targets.
     """
     rows = []
     for sid, _, _ in salespeople:
