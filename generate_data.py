@@ -100,8 +100,14 @@ N_REMOVED = 3                      # deals that were on last week's board but ar
 
 # The columns of the deal files (deals.csv and deals_last_week.csv).
 DEAL_COLUMNS = ["deal_id", "region_id", "salesperson_id", "account_name_typed",
-                "product", "deal_value", "close_probability", "status",
-                "created_date", "expected_close_date"]
+                "product", "package_tier", "delivery_site", "status", "close_probability",
+                "created_date", "expected_close_date",
+                "setup_choice", "setup_amount", "training_choice", "training_amount",
+                "support_choice", "support_amount", "other_amount", "deal_value",
+                "billing_status", "invoice_number"]
+
+# The amounts that add up to the deal value.
+AMOUNT_COLUMNS = ["setup_amount", "training_amount", "support_amount", "other_amount"]
 
 # ---------------------------------------------------------------------------
 # Invented word lists
@@ -383,6 +389,65 @@ def make_deals(rng, salespeople, companies, quiet_firms):
 
 
 # ---------------------------------------------------------------------------
+# Step 1b: how each deal is sold
+# ---------------------------------------------------------------------------
+def split_value(rng, total, parts):
+    """Split 'total' into 'parts' amounts of whole hundreds that add up to it exactly.
+
+    Why: the deal value is the sum of its add-on amounts, so the parts must
+    add up to the value the deal already has.
+    """
+    weights = [rng.uniform(1.0, 3.0) for _ in range(parts)]
+    amounts = [int(round(total * w / sum(weights), -2)) for w in weights[:-1]]
+    amounts.append(total - sum(amounts))
+    return amounts
+
+
+def add_selling_details(rng, deals):
+    """Give each clean deal a package tier, a delivery site, add-ons and billing.
+
+    Add-ons: one to three of Setup, Training and Support, sometimes with an
+    "other" amount. The deal value does not change; it is only split into
+    parts. Billing: only a won deal can be invoiced; the older the win, the
+    more likely it is paid. Why: the board needs these columns for its
+    drop-down lists, and the numbers must stay consistent.
+    """
+    addons = extra_data.ADDON_LIST          # [(key, [choices]), ...]
+    next_invoice = 1
+    for deal in deals:
+        deal["package_tier"] = rng.choice(extra_data.PACKAGE_TIERS)
+        region_site = extra_data.DELIVERY_SITES[1 + int(deal["region_id"][1:]) - 1]
+        deal["delivery_site"] = region_site if rng.random() < 0.7 else extra_data.DELIVERY_SITES[0]
+
+        bought = rng.sample([key for key, _ in addons], rng.choice([1, 2, 2, 3]))
+        has_other = rng.random() < 0.15
+        amounts = split_value(rng, deal["deal_value"], len(bought) + (1 if has_other else 0))
+        deal["other_amount"] = amounts.pop() if has_other else 0
+        for key, choices in addons:
+            amount = amounts[bought.index(key)] if key in bought else 0
+            deal[f"{key}_amount"] = amount
+            # the dearer choice goes with the bigger share of the deal
+            if amount == 0:
+                deal[f"{key}_choice"] = extra_data.ADDON_NONE
+            else:
+                deal[f"{key}_choice"] = choices[1] if amount >= deal["deal_value"] * 0.4 else choices[0]
+
+        deal["billing_status"], deal["invoice_number"] = extra_data.BILLING_NONE, ""
+        if deal["status"] == "Won":
+            age = (TODAY - date.fromisoformat(deal["expected_close_date"])).days
+            if age < 14:
+                status = rng.choices(["Not invoiced", "Invoiced"], weights=[60, 40])[0]
+            elif age < 45:
+                status = rng.choices(["Invoiced", "Paid"], weights=[60, 40])[0]
+            else:
+                status = rng.choices(["Paid", "Overdue", "Invoiced"], weights=[85, 8, 7])[0]
+            deal["billing_status"] = status
+            if status != extra_data.BILLING_NONE:
+                deal["invoice_number"] = f"INV-DEMO-{next_invoice:04d}"
+                next_invoice += 1
+
+
+# ---------------------------------------------------------------------------
 # Step 2: check the clean world
 # ---------------------------------------------------------------------------
 def run_clean_checks(regions, salespeople, companies, deals, quiet_firms):
@@ -433,6 +498,12 @@ def run_clean_checks(regions, salespeople, companies, deals, quiet_firms):
         price = LIST_PRICE[d["product"]]
         assert price * VALUE_LOW - 50 <= d["deal_value"] <= price * VALUE_HIGH + 50, \
             "deal value is too far from the list price"
+        assert sum(d[c] for c in AMOUNT_COLUMNS) == d["deal_value"], "amounts do not add up"
+        assert all(d[c] >= 0 and d[c] % 100 == 0 for c in AMOUNT_COLUMNS)
+        for key, _ in extra_data.ADDON_LIST:
+            assert (d[f"{key}_choice"] == extra_data.ADDON_NONE) == (d[f"{key}_amount"] == 0)
+        billed = d["billing_status"] != extra_data.BILLING_NONE
+        assert billed == bool(d["invoice_number"]) and (not billed or d["status"] == "Won")
 
     # every firm has something won or open, except the quiet ones, which have nothing
     in_play = {d["company_id"] for d in deals if d["status"] in ("Won", "Open")}
@@ -581,7 +652,7 @@ def find_problems(deals, standard_names, as_of=TODAY):
     for d in sorted(deals, key=lambda x: x["deal_id"]):
         # a repeat has the same content as an earlier deal (id differs)
         fingerprint = (d["region_id"], d["salesperson_id"],
-                       normalise_name(d["account_name_typed"]), d["product"],
+                       normalise_name(d["account_name_typed"]), d["product"], d["package_tier"],
                        d["deal_value"], d["created_date"], d["expected_close_date"])
         if fingerprint in first_seen:
             found.add((d["deal_id"], "repeated_deal"))
@@ -632,6 +703,7 @@ def make_last_week(rng, clean_deals):
         if d["status"] in ("Won", "Lost") and cutoff <= close < TODAY:
             d["status"] = "Open"
             d["close_probability"] = rng.choice([40, 50, 60, 70, 80, 90])
+            d["billing_status"], d["invoice_number"] = extra_data.BILLING_NONE, ""
             closed_ids.add(d["deal_id"])
     counts["closed_this_week"] = len(closed_ids)
 
@@ -656,6 +728,10 @@ def make_last_week(rng, clean_deals):
     for d in resized:
         before = max(2000, int(round(d["deal_value"] * rng.uniform(0.8, 0.95), -2)))
         assert before != d["deal_value"]
+        # take the difference off the biggest amount, so the parts still add up
+        biggest = max(AMOUNT_COLUMNS, key=lambda c: d[c])
+        d[biggest] -= d["deal_value"] - before
+        assert d[biggest] > 0
         d["deal_value"] = before
     counts["value_moved"] = len(resized)
 
@@ -671,6 +747,12 @@ def make_last_week(rng, clean_deals):
         gone["deal_id"] = f"D{first_free + offset:04d}"
         gone["product"] = PRODUCTS[(PRODUCTS.index(template["product"]) + 1) % len(PRODUCTS)]
         gone["deal_value"] = LIST_PRICE[gone["product"]]
+        for column in AMOUNT_COLUMNS:
+            gone[column] = 0
+        gone["setup_amount"] = gone["deal_value"]
+        gone["setup_choice"] = extra_data.ADDON_LIST[0][1][1]
+        for key, _ in extra_data.ADDON_LIST[1:]:
+            gone[f"{key}_choice"] = extra_data.ADDON_NONE
         existing.append(gone)
     counts["removed_since"] = len(templates)
 
@@ -719,6 +801,9 @@ def main():
     companies = make_companies(rng, regions)
     quiet_firms = pick_quiet_firms(random.Random(SEED + 3), companies)
     clean_deals = make_deals(rng, salespeople, companies, quiet_firms)
+
+    # a separate random stream, so adding these columns changed no other number
+    add_selling_details(random.Random(SEED + 4), clean_deals)
 
     run_clean_checks(regions, salespeople, companies, clean_deals, quiet_firms)
 

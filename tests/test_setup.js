@@ -130,7 +130,8 @@ class MockSheet {
   getSheetId() { return this.sheetId; }
   getMaxRows() { return this.maxRows; }
   insertRowsAfter(after, n) { this.maxRows += n; }
-  getMaxColumns() { return 26; }
+  getMaxColumns() { return this.maxColumns || 26; }
+  insertColumnsAfter(after, n) { this.maxColumns = this.getMaxColumns() + n; }
   get(r, c) { const v = this.cells.get(`${r},${c}`); return v === undefined ? "" : v; }
   // copies what Google does when a value is written
   set(r, c, value) {
@@ -267,10 +268,12 @@ function readCsv(name) {
 const regions = readCsv("regions.csv").slice(1);
 const dealsCsv = readCsv("deals.csv");
 const PERSON_NAMES = Object.fromEntries(readCsv("salespeople.csv").slice(1).map(r => [r[0], r[1]]));
+const NUMBER_FIELDS = ["deal_value", "close_probability", "setup_amount", "training_amount", "support_amount",
+  "other_amount"];
 const asHeadingKey = text => String(text).trim().toLowerCase().replace(/\s+/g, "_");
 const dealHeader = dealsCsv[0], dealRows = dealsCsv.slice(1);
 // typed out here on purpose, so the test does not trust the script's own list
-const EXPECTED_ORDER = ["Start Here", "Config", "Products", "Sales by Product", "Weekly Comparison",
+const EXPECTED_ORDER = ["Start Here", "Config", "Admin Lists", "Products", "Sales by Product", "Weekly Comparison",
   "Monthly Results"].concat(regions.map(r => r[1]), [
   "All Deals", "Closed Won", "Pipeline Summary", "Renewals",
   "Monthly Leaderboard", "New Client Ranking", "Targets", "Delivery Tracker",
@@ -297,12 +300,12 @@ function dataRows(sheet, headerRow = 2) {
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 
-test("first run builds 34 tabs in the right order and removes the blank Sheet1", () => {
+test("first run builds 35 tabs in the right order and removes the blank Sheet1", () => {
   const { ss, api, alerts } = makeEnv();
   api.setupDemo();
   assert.deepStrictEqual(ss.getSheets().map(s => s.name), EXPECTED_ORDER);
-  assert.strictEqual(EXPECTED_ORDER.length, 34);
-  assert.strictEqual(new Set(EXPECTED_ORDER).size, 34);
+  assert.strictEqual(EXPECTED_ORDER.length, 35);
+  assert.strictEqual(new Set(EXPECTED_ORDER).size, 35);
   assert.strictEqual(alerts.length, 0, "a first run must not ask anything");
 });
 
@@ -334,7 +337,7 @@ test("region tabs hold every deal exactly once, with the right types", () => {
       seenIds.add(row[0]);
       dealHeader.forEach((field, c) => {
         const want = field === "salesperson_id" ? (PERSON_NAMES[expected[i][c]] || "") : expected[i][c], got = row[c];
-        if (field === "deal_value" || field === "close_probability") {
+        if (NUMBER_FIELDS.includes(field)) {
           assert.strictEqual(typeof got, "number", `${row[0]} ${field} must be a number`);
           assert.strictEqual(got, Number(want));
         } else {
@@ -414,7 +417,7 @@ test("Last Week holds every one of last week's deals, with the region tab header
   const rows = dataRows(sheet);
   assert.strictEqual(rows.length, csv.length - 1);
   rows.forEach((row, i) => csv[0].forEach((field, c) => {
-    const isNumber = field === "deal_value" || field === "close_probability";
+    const isNumber = NUMBER_FIELDS.includes(field);
     const text = field === "salesperson_id" ? (PERSON_NAMES[csv[i + 1][c]] || "") : csv[i + 1][c];
     assert.strictEqual(row[c], isNumber ? Number(csv[i + 1][c]) : text, `row ${i + 1} ${field}`);
   }));
@@ -446,7 +449,7 @@ test("tabs built in a later step hold only the banner and one line", () => {
   });
 });
 
-test("an old 15-tab Sheet is upgraded to 34 tabs after one question", () => {
+test("an old 15-tab Sheet is upgraded to 35 tabs after one question", () => {
   const old = ["Config"].concat(regions.map(r => r[1]),
     ["All Deals", "Accounts", "Name Map", "Salespeople", "Notes", "Issues", "Answer Key", "Checks"]);
   const { ss, api, alerts } = makeEnv(old);
@@ -474,12 +477,12 @@ test("Config tab reads back, passes the checker and holds plain text only", () =
   assert.strictEqual(cfg.regions.length, 6);
   assert.ok(cfg.regions.every(r => r.active === "Yes"));
   assert.deepStrictEqual(cfg.regions.map(r => r.tab_name), regions.map(r => r[1]));
-  assert.strictEqual(cfg.columns.length, 10);
-  assert.strictEqual(cfg.masterColumns.length, 15);
+  assert.strictEqual(cfg.columns.length, 21);
+  assert.strictEqual(cfg.masterColumns.length, 26);
   assert.strictEqual(cfg.layout.header_row, "2");
   assert.strictEqual(cfg.layout.demo_today, "2026-11-24");
   assert.strictEqual(cfg.sort[0].field, "close_probability");
-  assert.strictEqual(cfg.problems.length, 13);
+  assert.strictEqual(cfg.problems.length, 15);
   assert.strictEqual(api.validateConfig_(cfg, ss).length, 0);
   assert.doesNotThrow(() => api.assertConfigOk_(ss));
   const config = ss.getSheetByName("Config");
@@ -556,7 +559,7 @@ test("cut-short embedded data stops setup before anything is built", () => {
 test("SetupData.js matches the CSV files (row counts and fingerprints)", () => {
   const { api } = makeEnv();
   const names = { regions: "regions.csv", salespeople: "salespeople.csv", companies: "companies.csv",
-    deals: "deals.csv", name_map: "name_map.csv", planted_problems: "planted_problems.csv",
+    admin_lists: "admin_lists.csv", deals: "deals.csv", name_map: "name_map.csv", planted_problems: "planted_problems.csv",
     deals_last_week: "deals_last_week.csv", products: "products.csv", targets: "targets.csv",
     contacts: "contacts.csv", spend_history: "spend_history.csv", won_deal_details: "won_deal_details.csv",
     calling_codes: "calling_codes.csv" };

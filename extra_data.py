@@ -7,6 +7,7 @@ still creates all the data:  python generate_data.py
 
 THE FILES IT WRITES (in the "data" folder)
   products.csv          product list with category, list price and active flag
+  admin_lists.csv       the choices behind the deal drop-down lists
   targets.csv           one monthly target for each salesperson
   contacts.csv          invented customer contacts for each firm
   spend_history.csv     made-up yearly spend per firm, before the board started
@@ -37,6 +38,17 @@ PRODUCT_CATALOGUE = [
     ("Add-on Support", "Add-on", 12000, "Yes"),
     ("Plan Legacy", "Plan", 20000, "No"),
 ]
+
+# The admin lists: the choices a deal can have. All invented.
+PACKAGE_TIERS = ["Essential", "Plus", "Signature"]
+DELIVERY_SITES = ["Online", "Alder Hall", "Bright Hall", "Coral Hall", "Dune Hall",
+                  "East Hall", "Fern Hall"]          # "Online", then one per region
+ADDON_NONE = "None"
+ADDON_LIST = [("setup", ["Basic setup", "Advanced setup"]),
+              ("training", ["One session", "Three sessions"]),
+              ("support", ["Standard cover", "Priority cover"])]
+BILLING_NONE = "Not invoiced"
+BILLING_STATUSES = [BILLING_NONE, "Invoiced", "Paid", "Overdue"]
 
 TARGET_MONTHS = ["2025-12", "2026-01", "2026-02", "2026-03", "2026-04",
                  "2026-05", "2026-06", "2026-07", "2026-08", "2026-09",
@@ -81,6 +93,21 @@ def make_products():
     return [[f"P{n:02d}", name, category, price, active]
             for n, (name, category, price, active)
             in enumerate(PRODUCT_CATALOGUE, start=1)]
+
+
+def make_admin_lists():
+    """One column per drop-down list. Shorter lists end in blank cells.
+
+    Why: the Sheet's admin tab is filled from this, so a list is written once.
+    """
+    columns = [PACKAGE_TIERS, DELIVERY_SITES]
+    columns += [[ADDON_NONE] + choices for _, choices in ADDON_LIST]
+    columns.append(BILLING_STATUSES)
+    longest = max(len(c) for c in columns)
+    header = ["package_tier", "delivery_site"] + [f"{key}_choice" for key, _ in ADDON_LIST] \
+        + ["billing_status"]
+    rows = [[c[i] if i < len(c) else "" for c in columns] for i in range(longest)]
+    return header, rows
 
 
 def make_targets(rng, salespeople):
@@ -266,6 +293,7 @@ def build_and_write(seed, today, out_dir, write_csv, regions, salespeople,
         ("products.csv",
          ["product_id", "product_name", "category", "list_price", "active"],
          products),
+        ("admin_lists.csv", *make_admin_lists()),
         ("targets.csv",
          ["salesperson_id", "month", "target_value"], targets),
         ("contacts.csv",

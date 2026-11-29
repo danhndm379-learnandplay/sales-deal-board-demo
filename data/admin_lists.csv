@@ -1,0 +1,8 @@
+package_tier,delivery_site,setup_choice,training_choice,support_choice,billing_status
+Essential,Online,None,None,None,Not invoiced
+Plus,Alder Hall,Basic setup,One session,Standard cover,Invoiced
+Signature,Bright Hall,Advanced setup,Three sessions,Priority cover,Paid
+,Coral Hall,,,,Overdue
+,Dune Hall,,,,
+,East Hall,,,,
+,Fern Hall,,,,

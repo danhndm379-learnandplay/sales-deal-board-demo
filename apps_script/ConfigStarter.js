@@ -32,6 +32,7 @@ const STARTER = {
     ["answer_key", "Answer Key", "The planted problems, used only to check the script"],
     ["checks", "Checks", "Pass or fail results"],
     ["start_here", "Start Here", "User guide and tab index"],
+    ["admin_lists", "Admin Lists", "The lists behind the drop-downs. Add or change a choice here"],
     ["products", "Products", "Product list with category, list price and active flag"],
     ["targets", "Targets", "Monthly target for each salesperson"],
     ["delivery_tracker", "Delivery Tracker", "Contract dates and delivery follow-up for won deals"],
@@ -54,7 +55,7 @@ const STARTER = {
 
   // The order of the tabs at the bottom of the Sheet, by role. "regions" = all region tabs.
   tabOrder: [
-    "start_here", "config", "products", "sales_by_product", "weekly_comparison", "monthly_results",
+    "start_here", "config", "admin_lists", "products", "sales_by_product", "weekly_comparison", "monthly_results",
     "regions",
     "master", "closed_won", "pipeline_summary", "renewals",
     "monthly_leaderboard", "new_client_ranking", "targets", "delivery_tracker",
@@ -95,30 +96,52 @@ const STARTER = {
     ["salesperson_id", "Owner", "person"],
     ["account_name_typed", "Account (as typed)", "text"],
     ["product", "Product", "text"],
-    ["deal_value", "Deal value", "number"],
-    ["close_probability", "Close probability (%)", "number"],
+    ["package_tier", "Package tier", "text"],
+    ["delivery_site", "Delivery site", "text"],
     ["status", "Status", "text"],
+    ["close_probability", "Close probability (%)", "number"],
     ["created_date", "Created date", "date_text"],
-    ["expected_close_date", "Expected close date", "date_text"]
+    ["expected_close_date", "Expected close date", "date_text"],
+    ["setup_choice", "Setup", "text"],
+    ["setup_amount", "Setup amount", "number"],
+    ["training_choice", "Training", "text"],
+    ["training_amount", "Training amount", "number"],
+    ["support_choice", "Support", "text"],
+    ["support_amount", "Support amount", "number"],
+    ["other_amount", "Other amount", "number"],
+    ["deal_value", "Deal value (calculated)", "number"],
+    ["billing_status", "Billing status", "text"],
+    ["invoice_number", "Invoice number", "text"]
   ],
 
-  // [Master columns]: the columns of the All Deals tab, in order
+  // [Master columns]: the columns of the All Deals tab, in order. The ones read most come first.
   masterColumns: [
     ["deal_id", "Deal ID"],
     ["region_name", "Region"],
     ["owner_name", "Owner"],
     ["account_name", "Account"],
-    ["account_id", "Account ID"],
+    ["account_type", "Account type (New or Existing)"],
     ["product", "Product"],
+    ["package_tier", "Package tier"],
     ["deal_value", "Deal value"],
     ["close_probability", "Close probability (%)"],
     ["status", "Status"],
-    ["created_date", "Created date"],
     ["expected_close_date", "Expected close date"],
-    ["account_type", "Account type (New or Existing)"],
+    ["billing_status", "Billing status"],
     ["check_result", "Check result"],
     ["note", "Note"],
-    ["source_link", "Source"]
+    ["source_link", "Source"],
+    ["delivery_site", "Delivery site"],
+    ["created_date", "Created date"],
+    ["setup_choice", "Setup"],
+    ["setup_amount", "Setup amount"],
+    ["training_choice", "Training"],
+    ["training_amount", "Training amount"],
+    ["support_choice", "Support"],
+    ["support_amount", "Support amount"],
+    ["other_amount", "Other amount"],
+    ["invoice_number", "Invoice number"],
+    ["account_id", "Account ID"]
   ],
 
   // [Rules]: the words and numbers the engine uses to judge a deal
@@ -133,9 +156,17 @@ const STARTER = {
     ["tag_new", "New", "Tag for a firm we have not sold to before"],
     ["tag_existing", "Existing", "Tag for a firm we have sold to before"],
     ["unassigned_label", "UNASSIGNED", "Owner shown when a deal has no owner"],
-    ["duplicate_fields", "region_id,salesperson_id,account_name_typed,product,deal_value,created_date,expected_close_date",
+    ["duplicate_fields", "region_id,salesperson_id,account_name_typed,product,package_tier,deal_value,created_date,expected_close_date",
       "Two deals that match on all of these fields are the same deal entered twice"],
-    ["name_ending_to_ignore", "Pty Ltd", "Company ending that is ignored when matching typed names"]
+    ["name_ending_to_ignore", "Pty Ltd", "Company ending that is ignored when matching typed names"],
+    ["amount_fields", "setup_amount,training_amount,support_amount,other_amount", "Deal value is these columns added up"],
+    ["addon_pairs", "setup_choice:setup_amount,training_choice:training_amount,support_choice:support_amount",
+      "Each add-on: its choice column and its amount column"],
+    ["addon_none", "None", "The add-on choice that means nothing was bought"],
+    ["billing_none", "Not invoiced", "Billing status of a deal with no invoice"],
+    ["billing_invoiced", "Invoiced", "Billing status: invoice sent"],
+    ["billing_paid", "Paid", "Billing status: paid"],
+    ["billing_overdue", "Overdue", "Billing status: payment is late"]
   ],
 
   // [Sorting]: how All Deals is ordered (1 = first)
@@ -160,7 +191,9 @@ const STARTER = {
     ["unknown_owner", "flag", "Owner ID that matches no salesperson"],
     ["unknown_status", "flag", "Status that is not one of the status words"],
     ["probability_out_of_range", "flag", "Probability that does not fit the status"],
-    ["bad_value", "flag", "Deal value that is not a number of zero or more"],
+    ["bad_value", "flag", "An amount that is not a number of zero or more"],
+    ["addon_mismatch", "flag", "An add-on choice and its amount do not agree"],
+    ["billing_mismatch", "flag", "Billing status does not fit the deal"],
     ["duplicate_deal_id", "flag", "Two different deals use the same deal ID"]
   ],
 
@@ -175,7 +208,7 @@ const STARTER = {
     ["colour_performance", "#5E3A87", "Tab and heading colour: performance"],
     ["tabs_performance", "sales_by_product,weekly_comparison,monthly_results,monthly_leaderboard,new_client_ranking,targets", "The performance tabs"],
     ["colour_admin", "#8A5A2B", "Tab and heading colour: admin"],
-    ["tabs_admin", "products,delivery_tracker", "The admin tabs"],
+    ["tabs_admin", "admin_lists,products,salespeople,delivery_tracker", "The admin tabs"],
     ["colour_customers", "#3B6E22", "Tab and heading colour: customers"],
     ["tabs_customers", "accounts,contacts,spend_history,account_view,hierarchy", "The customer tabs"],
     ["colour_history", "#455A64", "Tab and heading colour: history"],
@@ -183,7 +216,7 @@ const STARTER = {
     ["colour_routing", "#8E2457", "Tab and heading colour: lead routing"],
     ["tabs_routing", "calling_codes,lead_routing", "The lead routing tabs"],
     ["colour_support", "#757575", "Tab and heading colour: support"],
-    ["tabs_support", "salespeople,name_map,notes,issues,checks,answer_key", "The support tabs"],
+    ["tabs_support", "name_map,notes,issues,checks,answer_key", "The support tabs"],
     ["heading_text_colour", "#FFFFFF", "Text on the coloured heading rows"],
     ["banner_colour", "#6B6B6B", "Text of the Illustrative data banner"],
     ["stripe_one", "#FFFFFF", "First row stripe"],
@@ -202,9 +235,25 @@ const STARTER = {
     ["muted_text", "#5F5F5F", "Text: finished or low"],
     ["input_fill", "#FFF8DC", "Background: a column you type in"],
     ["probability_high", "70", "A close probability of this or more is shown as good"],
-    ["probability_medium", "40", "From this up to the high limit is shown as needs a look"],
-    ["probability_choices", "0,10,20,30,40,50,60,70,80,90,100", "The choices in the probability drop-down list"]
+    ["probability_medium", "40", "From this up to the high limit is shown as needs a look"]
   ],
+
+  // The admin lists tab: one column per drop-down list. [list name, column heading]
+  adminListHeadings: [
+    ["package_tier", "Package tier"],
+    ["delivery_site", "Delivery site"],
+    ["setup_choice", "Setup"],
+    ["training_choice", "Training"],
+    ["support_choice", "Support"],
+    ["status", "Status"],
+    ["close_probability", "Close probability (%)"],
+    ["billing_status", "Billing status"],
+    ["delivery_owner", "Delivery owner"],
+    ["delivery_status", "Delivery status"],
+    ["account_type", "Account type"]
+  ],
+  // the starting choices of the probability list
+  probabilityChoices: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
 
   // Headers of the test leads tab (one lead per row, kept as JSON text)
   leadHeaders: ["Lead ID", "Lead (JSON)"],

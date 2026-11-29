@@ -41,6 +41,7 @@ function refreshBoard_(ss) {
   try {
     const cfg = assertConfigOk_(ss);
     const input = readBoardInput_(ss, cfg);
+    writeRegionTotals_(input);
     const board = buildBoard_(input);
     const checks = runBoardChecks_(board, cfg.sort, readAnswerKey_(ss, cfg));
 
@@ -128,22 +129,31 @@ function readBoardInput_(ss, cfg) {
   // region tabs show owner names; the engine works with their IDs (an ID typed directly also works)
   const idOfName = {};
   salespeople.forEach(s => { idOfName["#" + s.salesperson_name] = s.salesperson_id; });
-  const deals = [];
+  const deals = [], totals = [];
+  const amountFields = ruleList_(cfg.rules.amount_fields);
   cfg.regions.filter(r => r.active === "Yes").forEach(region => {
     const table = readTab_(ss, region.tab_name, cfg);
     const at = cfg.columns.map(c => columnAt_(table, c.header, region.tab_name));
     const sheetId = table.sheet.getSheetId();
+    const totalColumn = at[cfg.columns.map(c => c.field).indexOf("deal_value")] + 1;
     table.rows.forEach(r => {
       const deal = { region_name: region.tab_name, sheet_id: sheetId, row: r.row };
       cfg.columns.forEach((c, n) => {
         const v = r.values[at[n]];
-        if (c.type === "number") deal[c.field] = String(v).trim() === "" ? NaN : Number(v);
+        // an empty amount means nothing was charged; any other empty number is missing
+        if (c.type === "number") {
+          deal[c.field] = String(v).trim() === "" ? (amountFields.indexOf(c.field) === -1 ? NaN : 0) : Number(v);
+        }
         else if (c.field === "account_name_typed" || c.type === "date_text") deal[c.field] = v;
         else if (c.type === "person") deal[c.field] = idOfName["#" + String(v).trim()] || String(v).trim();
         else deal[c.field] = String(v).trim();
       });
       deal.account_name_typed = String(deal.account_name_typed);
-      if (deal.deal_id !== "" || deal.account_name_typed.trim() !== "") deals.push(deal);
+      if (deal.deal_id !== "" || deal.account_name_typed.trim() !== "") {
+        deals.push(deal);
+        totals.push({ sheet: table.sheet, row: r.row, column: totalColumn, shown: r.values[totalColumn - 1],
+          total: dealTotal_(deal, cfg.rules) });
+      }
     });
   });
 
@@ -153,11 +163,24 @@ function readBoardInput_(ss, cfg) {
     problems: cfg.problems,
     today: cfg.layout.demo_today,
     deals: deals,
+    totals: totals,
     accounts: readRecords_(ss, cfg.tabs.accounts, cfg, ["company_id", "company_name", "account_type"]),
     nameMap: readRecords_(ss, cfg.tabs.name_map, cfg, ["typed_name", "company_id"]),
     salespeople: salespeople,
     notes: readNotes_(ss, cfg)
   };
+}
+
+/**
+ * Write each deal's calculated value back onto its region tab, only where it changed.
+ * Why: the person typing amounts sees the total at once.
+ */
+function writeRegionTotals_(input) {
+  input.totals.forEach(t => {
+    const wanted = isFinite(t.total) ? t.total : "";
+    const same = wanted === "" ? t.shown === "" : (t.shown !== "" && Number(t.shown) === wanted);
+    if (!same) t.sheet.getRange(t.row, t.column).setValue(wanted);
+  });
 }
 
 /** The saved notes: { "#D0001": "text" }. The Notes tab columns are Deal ID, Note, Last updated. */
@@ -201,8 +224,10 @@ function writeMaster_(ss, cfg, board) {
   const sheet = ss.getSheetByName(cfg.tabs.master);
   const columns = cfg.masterColumns;
   const firstRow = Number(cfg.layout.first_data_row);
-  const typedByPerson = ["deal_id", "owner_name", "account_name", "product", "status", "created_date",
-    "expected_close_date", "note"];
+  const typedByPerson = ["deal_id", "owner_name", "account_name", "product", "package_tier", "delivery_site",
+    "status", "created_date", "expected_close_date", "setup_choice", "training_choice", "support_choice",
+    "billing_status", "invoice_number", "note"];
+  const money = ruleList_(cfg.rules.amount_fields).concat("deal_value");
 
   const rows = board.rows.map(deal => columns.map(column => {
     if (column.field === "source_link") {
@@ -219,7 +244,7 @@ function writeMaster_(ss, cfg, board) {
   columns.forEach((column, i) => {
     const body = sheet.getRange(firstRow, i + 1, Math.max(rows.length, 1), 1);
     if (column.field === "created_date" || column.field === "expected_close_date") body.setNumberFormat("@");
-    if (column.field === "deal_value") body.setNumberFormat("#,##0");
+    if (money.indexOf(column.field) !== -1) body.setNumberFormat("#,##0");
   });
   writeBody_(sheet, cfg, columns.length, rows);
 }

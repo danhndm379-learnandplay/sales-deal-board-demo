@@ -189,6 +189,13 @@ function buildTabPlan_(tables, L) {
     });
   });
 
+  // the lists behind the drop-downs: one column per list
+  const listRows = adminListRows_(tables);
+  plan.push({
+    name: tabName("admin_lists"), rowCount: listRows.length,
+    write: sheet => writeDataTab_(sheet, L, STARTER.adminListHeadings.map(h => h[1]), listRows, {})
+  });
+
   // the test leads: one row per lead, the whole lead kept as JSON text
   const leadRows = loadSampleLeads_().map(lead => [lead.lead_id, JSON.stringify(lead)]);
   plan.push({
@@ -213,6 +220,37 @@ function buildTabPlan_(tables, L) {
   });
 
   return orderPlan_(plan, tables.regions.rows.map(r => r[1]), tabName);
+}
+
+/**
+ * The rows of the admin lists tab. The lists have different lengths, so shorter
+ * columns end in blank cells.
+ * Why: every choice in a drop-down comes from a tab that a person can edit.
+ */
+function adminListRows_(tables) {
+  const rule = key => STARTER.rules.filter(r => r[0] === key)[0][1];
+  const column = (table, name) => {
+    const at = table.header.indexOf(name);
+    if (at === -1) throw new Error("A data file has no column '" + name + "'.");
+    return table.rows.map(r => r[at]).filter(v => v !== "");
+  };
+  const different = values => values.filter((v, i) => values.indexOf(v) === i).sort();
+  const lists = {
+    status: [rule("status_won"), rule("status_lost"), rule("status_open")],
+    close_probability: STARTER.probabilityChoices,
+    delivery_owner: different(column(tables.won_deal_details, "admin_owner")),
+    delivery_status: different(column(tables.won_deal_details, "delivery_status")),
+    account_type: [rule("tag_new"), rule("tag_existing")]
+  };
+  tables.admin_lists.header.forEach(name => { lists[name] = column(tables.admin_lists, name); });
+  const columns = STARTER.adminListHeadings.map(h => {
+    if (!lists[h[0]]) throw new Error("There is no list called '" + h[0] + "' for the admin lists tab.");
+    return lists[h[0]];
+  });
+  const longest = Math.max.apply(null, columns.map(c => c.length));
+  const rows = [];
+  for (let i = 0; i < longest; i++) rows.push(columns.map(c => (i < c.length ? c[i] : "")));
+  return rows;
 }
 
 /**
@@ -306,6 +344,7 @@ function writeDataTab_(sheet, L, header, rows, options) {
   above[L.bannerRow - 1][0] = L.bannerText;
   above[L.headerRow - 1] = header.slice();
   const all = above.concat(rows.map(r => r.slice()));
+  if (sheet.getMaxColumns() < nCols) sheet.insertColumnsAfter(sheet.getMaxColumns(), nCols - sheet.getMaxColumns());
 
   (options.textColumns || []).forEach(c => sheet.getRange(1, c, sheet.getMaxRows(), 1).setNumberFormat("@"));
   sheet.getRange(1, 1, all.length, nCols).setValues(all);

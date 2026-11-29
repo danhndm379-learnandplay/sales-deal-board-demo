@@ -6,13 +6,13 @@ Pushing to GitHub does **not** change a Google Sheet. The Sheet changes only aft
 
 ## 1. Put the script files in the Sheet
 
-The 9 files in the `apps_script` folder:
-`appsscript.json`, `ConfigStarter.js`, `Config.js`, `SetupData.js`, `Setup.js`, `Menu.js`, `Engine.js`, `Refresh.js`, `Triggers.js`.
+The 10 files in the `apps_script` folder:
+`appsscript.json`, `ConfigStarter.js`, `Config.js`, `SetupData.js`, `Setup.js`, `Menu.js`, `Engine.js`, `Refresh.js`, `Triggers.js`, `Format.js`.
 
 They can be sent with `clasp` (Google's command-line tool), or pasted by hand:
 
 1. In the Sheet, open **Extensions, then Apps Script**.
-2. For each `.js` file: open the file with the same name in the editor, or click `+`, **Script**, and type the name without an extension (`Engine`, `Refresh` and `Triggers` are new). Select all the text, paste the new text and save.
+2. For each `.js` file: open the file with the same name in the editor, or click `+`, **Script**, and type the name without an extension (for example `Format`). Select all the text, paste the new text and save.
 3. To copy a file from GitHub, click **Copy raw file** (two overlapping squares, top right). Use it for `SetupData.js` in particular, because the file is long.
 
 ## 2. Run setup once
@@ -21,11 +21,11 @@ They can be sent with `clasp` (Google's command-line tool), or pasted by hand:
 2. In the script editor choose **`setupDemo`** in the function list and click **Run**.
 3. The first time, Google asks for permission. Click **Review permissions** and choose your account. If you see "Google hasn't verified this app", click **Advanced**, then **Go to (project name)**, then **Allow**. The script only works on this one Sheet.
 4. If tabs already exist, a question appears on the Sheet's browser tab. Click **Yes**.
-5. Wait about a minute. A message says: "Setup complete: 34 tabs, 906 deals in 6 region tabs."
+5. Wait about a minute. A message says: "Setup complete: 35 tabs, 906 deals in 6 region tabs."
 
 ## 3. What you should see
 
-34 tabs. The main ones:
+35 tabs. The main ones:
 
 | Tab | What it holds after setup |
 |---|---|
@@ -34,11 +34,20 @@ They can be sent with `clasp` (Google's command-line tool), or pasted by hand:
 | `Issues` | 41 problems, the same as `Answer Key` |
 | `Checks` | 8 checks, all PASS |
 | `Notes` | empty until you type a note |
+| `Admin Lists` | the choices behind the drop-down lists, one column per list |
 | 11 report tabs | the line "Built in a later step" |
 
 Other data rows: `Last Week` 892, `Targets` 216, `Spend History` 183, `Delivery Tracker` 450, `Contacts` 126, `Name Map` 68, `Accounts` 61, `Salespeople` 18, `Calling Codes` 12.
 
-## 4. Try the live updating
+Tabs are coloured by group. On region tabs and `All Deals`, status, close probability and billing status are colour-coded. On region tabs a red Deal ID means the deal is listed on `Issues`. A few account names show a small red corner: these are the names typed differently on purpose.
+
+## 4. Try the drop-down lists and totals
+
+1. On a region tab, click any cell under `Owner`, `Product`, `Package tier`, `Delivery site`, `Status`, `Close probability (%)`, `Setup`, `Training`, `Support` or `Billing status`. A list opens.
+2. Change an amount, for example `Other amount`. `Deal value (calculated)` changes by itself.
+3. On `Admin Lists`, type a new package under the last one in `Package tier`. It now appears in the `Package tier` drop-down.
+
+## 5. Try the live updating
 
 1. **Change a probability.** On a region tab, change an open deal's `Close probability (%)` to 90. The region tab re-sorts, and `All Deals` shows the new value and position. This takes a few seconds.
 2. **Open the source.** On `All Deals`, click **Open row**. It jumps to that deal on its region tab.
@@ -50,10 +59,10 @@ Other data rows: `Last Week` 892, `Targets` 216, `Spend History` 183, `Delivery 
 
 After you edit deals, two checks about planted problems may show FAIL. That is expected: they compare with the demo data as first loaded. Run `setupDemo` again to reset the demo.
 
-## 5. What to send back
+## 6. What to send back
 
 1. A screenshot of the `Checks` tab after setup.
-2. Whether each of the steps in part 4 worked.
+2. Whether each of the steps in parts 4 and 5 worked.
 3. Any red error message, copied as text.
 
 ## If something goes wrong
@@ -63,6 +72,7 @@ After you edit deals, two checks about planted problems may show FAIL. That is e
 - **"SetupData.js is missing"** or **"old or cut short":** add the new `SetupData` file again.
 - **"Config tab problems" or a missing tab:** check that all the files are the new versions, then run `setupDemo`.
 - **No Deal Board menu:** reload the Sheet's browser tab.
+- **Changed a colour or limit on `Config`:** choose **Deal Board > Apply colours and drop-downs**.
 
 ## Limits
 

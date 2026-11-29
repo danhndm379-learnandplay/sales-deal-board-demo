@@ -31,6 +31,7 @@ TABLES = [
     ("deals", "deals.csv"),
     ("name_map", "name_map.csv"),
     ("planted_problems", "planted_problems.csv"),
+    ("admin_lists", "admin_lists.csv"),
     ("deals_last_week", "deals_last_week.csv"),
     ("products", "products.csv"),
     ("targets", "targets.csv"),

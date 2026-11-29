@@ -84,6 +84,28 @@ check("products: 6 unique rows, every deal product is listed and active",
 check("products: exactly 1 inactive product, with no deals",
       len(inactive) == 1 and not (inactive & used))
 
+# --- deal columns fed by the admin lists ------------------------------------
+admin = read("admin_lists.csv")
+choices = {column: {row[column] for row in admin if row[column]} for column in admin[0]}
+all_deals = deals + read("deals_last_week.csv")
+AMOUNTS = ["setup_amount", "training_amount", "support_amount", "other_amount"]
+check("admin lists: every deal choice is on its list",
+      all(d[column] in choices[column] for d in all_deals for column in choices))
+check("amounts: every deal value equals its four amounts added up",
+      all(sum(int(d[a]) for a in AMOUNTS) == int(d["deal_value"]) for d in all_deals))
+check("amounts: an add-on choice is None exactly when its amount is 0",
+      all((d[f"{k}_choice"] == "None") == (int(d[f"{k}_amount"]) == 0)
+          for d in all_deals for k in ("setup", "training", "support")))
+check("billing: only won deals are invoiced, and each invoiced deal has a number",
+      all((d["billing_status"] != "Not invoiced") == bool(d["invoice_number"]) for d in all_deals)
+      and all(d["status"] == "Won" for d in all_deals if d["invoice_number"]))
+repeat_ids = {k["deal_id"] for k in read("planted_problems.csv") if k["problem_type"] == "repeated_deal"}
+numbers = [d["invoice_number"] for d in deals if d["invoice_number"] and d["deal_id"] not in repeat_ids]
+statuses_used = {d["billing_status"] for d in deals}
+check("billing: invoice numbers are unique and all four statuses appear",
+      len(numbers) == len(set(numbers)) and statuses_used == choices["billing_status"],
+      f"{len(numbers)} invoices")
+
 # --- targets ----------------------------------------------------------------
 months = sorted({t["month"] for t in targets})
 pairs = {(t["salesperson_id"], t["month"]) for t in targets}
@@ -98,7 +120,7 @@ check("targets: Dec 2025 to Nov 2026, values 30,000 to 60,000",
 seen, usable, with_owner_missing = set(), {}, 0
 for d in sorted(deals, key=lambda x: x["deal_id"]):
     fingerprint = (d["region_id"], d["salesperson_id"], plain(d["account_name_typed"]),
-                   d["product"], d["deal_value"], d["created_date"],
+                   d["product"], d["package_tier"], d["deal_value"], d["created_date"],
                    d["expected_close_date"])
     repeat = fingerprint in seen
     seen.add(fingerprint)

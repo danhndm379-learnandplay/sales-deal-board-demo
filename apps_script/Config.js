@@ -18,17 +18,22 @@ const REQUIRED_LAYOUT = ["banner_row", "header_row", "first_data_row", "banner_t
 const REQUIRED_LOOK_COLOURS = ["heading_text_colour", "banner_colour", "stripe_one", "stripe_two", "good_fill",
   "good_text", "warn_fill", "warn_text", "bad_fill", "bad_text", "info_fill", "info_text", "new_fill", "new_text",
   "muted_fill", "muted_text", "input_fill"];
-const REQUIRED_TAB_ROLES = ["master", "accounts", "name_map", "salespeople", "notes", "issues", "answer_key", "checks",
+const REQUIRED_TAB_ROLES = ["master", "accounts", "name_map", "salespeople", "notes", "issues", "answer_key", "checks", "admin_lists",
   "start_here", "products", "targets", "delivery_tracker", "pipeline_summary", "closed_won", "renewals",
   "monthly_results", "monthly_leaderboard", "new_client_ranking", "sales_by_product", "contacts",
   "spend_history", "account_view", "hierarchy", "last_week", "weekly_comparison", "calling_codes", "lead_routing"];
 const REQUIRED_DEAL_FIELDS = ["deal_id", "region_id", "salesperson_id", "account_name_typed", "product",
-  "deal_value", "close_probability", "status", "created_date", "expected_close_date"];
+  "package_tier", "delivery_site", "status", "close_probability", "created_date", "expected_close_date",
+  "setup_choice", "setup_amount", "training_choice", "training_amount", "support_choice", "support_amount",
+  "other_amount", "deal_value", "billing_status", "invoice_number"];
 const REQUIRED_RULES = ["status_won", "status_lost", "status_open", "probability_won", "probability_lost",
-  "open_probability_min", "open_probability_max", "tag_new", "tag_existing", "unassigned_label", "duplicate_fields", "name_ending_to_ignore"];
+  "open_probability_min", "open_probability_max", "tag_new", "tag_existing", "unassigned_label", "duplicate_fields",
+  "name_ending_to_ignore", "amount_fields", "addon_pairs", "addon_none", "billing_none", "billing_invoiced",
+  "billing_paid", "billing_overdue"];
 const REQUIRED_PROBLEM_TYPES = ["repeated_deal", "typed_name_variant", "missing_owner", "close_before_created",
   "impossible_date", "won_but_probability_not_100", "open_past_expected_close",
-  "unknown_name", "unknown_owner", "unknown_status", "probability_out_of_range", "bad_value", "duplicate_deal_id"];
+  "unknown_name", "unknown_owner", "unknown_status", "probability_out_of_range", "bad_value", "duplicate_deal_id",
+  "addon_mismatch", "billing_mismatch"];
 const ALLOWED_ACTIONS = ["remove", "fix", "flag"];
 const ALLOWED_DIRECTIONS = ["asc", "desc"];
 
@@ -186,6 +191,12 @@ function validateConfig_(cfg, ss) {
     if (fields.indexOf(field) === -1) bad("Rules: duplicate_fields names '" + field + "', which is not a deal column.");
   });
 
+  // the amount and add-on rules must name real deal columns
+  (cfg.rules.amount_fields || "").split(",").concat((cfg.rules.addon_pairs || "").split(/[,:]/))
+    .map(s => s.trim()).filter(Boolean).forEach(field => {
+      if (fields.indexOf(field) === -1) bad("Rules: amount_fields or addon_pairs names '" + field + "', which is not a deal column.");
+    });
+
   // [Sorting]
   if (cfg.sort.length === 0) bad("Sorting: at least one sort field is needed.");
   cfg.sort.forEach(s => {
@@ -216,7 +227,6 @@ function validateConfig_(cfg, ss) {
       || Number(look.probability_medium) > Number(look.probability_high)) {
     bad("Look: probability_medium and probability_high must be whole numbers, medium not above high.");
   }
-  if (!/^\d+(\s*,\s*\d+)*$/.test(look.probability_choices || "")) bad("Look: probability_choices must be numbers separated by commas.");
 
   // tabs that must exist in the Sheet
   if (ss) {

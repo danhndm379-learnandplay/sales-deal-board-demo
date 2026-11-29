@@ -69,6 +69,44 @@ function dealFingerprint_(deal, account, rules) {
   }).join("|");
 }
 
+/** The names listed in a rule, such as "a,b,c". */
+function ruleList_(text) {
+  return String(text).split(",").map(s => s.trim()).filter(Boolean);
+}
+
+/**
+ * The deal value: the amount columns named in the Rules, added up.
+ * Returns NaN when an amount is not a number of zero or more.
+ * Why: nobody types a total, so it can never disagree with its parts.
+ */
+function dealTotal_(deal, rules) {
+  let total = 0;
+  const amounts = ruleList_(rules.amount_fields).map(field => deal[field]);
+  if (amounts.some(a => !isFinite(a) || a < 0)) return NaN;
+  amounts.forEach(a => { total += a; });
+  return total;
+}
+
+/** What is wrong between each add-on's choice and its amount, if anything. */
+function addonMismatches_(deal, rules) {
+  return ruleList_(rules.addon_pairs).map(pair => {
+    const fields = pair.split(":");
+    const choice = deal[fields[0]], amount = deal[fields[1]];
+    if (!isFinite(amount)) return "";          // already reported as a bad value
+    const nothing = !choice || choice === rules.addon_none;
+    if (nothing && amount > 0) return "an amount of " + amount + " with no choice";
+    if (!nothing && !(amount > 0)) return "'" + choice + "' with no amount";
+    return "";
+  }).filter(Boolean);
+}
+
+/** What is wrong with the billing of a deal, or "" when it is fine. */
+function billingMismatch_(deal, rules) {
+  if (!deal.billing_status || deal.billing_status === rules.billing_none) return "";
+  if (deal.status !== rules.status_won) return "'" + deal.billing_status + "' on a deal that is not won";
+  return deal.invoice_number ? "" : "'" + deal.billing_status + "' with no invoice number";
+}
+
 /**
  * Every problem one deal has (apart from being a repeat). Returns [{type, found}].
  * Why: each rule is a short, separate test that can be explained on its own.
@@ -83,7 +121,11 @@ function dealProblems_(deal, account, ownerName, rules, today) {
   if (!deal.salesperson_id) add("missing_owner", "The owner is blank");
   else if (!ownerName) add("unknown_owner", "No salesperson is called '" + deal.salesperson_id + "'");
 
-  if (!isFinite(deal.deal_value) || deal.deal_value < 0) add("bad_value", "The deal value is not a number of zero or more");
+  if (!isFinite(deal.deal_value)) add("bad_value", "An amount is not a number of zero or more");
+  const mismatches = addonMismatches_(deal, rules);
+  if (mismatches.length > 0) add("addon_mismatch", "Add-ons: " + mismatches.join(", "));
+  const billing = billingMismatch_(deal, rules);
+  if (billing) add("billing_mismatch", billing);
 
   const created = realDay_(deal.created_date), close = realDay_(deal.expected_close_date);
   if (!created || !close) add("impossible_date", "Dates: " + deal.created_date + " and " + deal.expected_close_date);
@@ -144,7 +186,8 @@ function buildBoard_(input) {
   const value = deal => (isFinite(deal.deal_value) ? deal.deal_value : 0);
 
   // oldest ID first, so that the first copy of a repeated deal is the one kept
-  const deals = input.deals.slice().sort((a, b) => compareValues_(a.deal_id, b.deal_id)
+  const deals = input.deals.map(d => Object.assign({}, d, { deal_value: dealTotal_(d, rules) }))
+    .sort((a, b) => compareValues_(a.deal_id, b.deal_id)
     || compareValues_(a.region_id, b.region_id) || a.row - b.row);
 
   const board = { rows: [], issues: [], readCount: deals.length, readValue: 0, removedCount: 0, removedValue: 0 };
@@ -179,28 +222,18 @@ function buildBoard_(input) {
       return;
     }
 
-    board.rows.push({
-      deal_id: deal.deal_id,
-      region_id: deal.region_id,
-      region_name: deal.region_name,
-      salesperson_id: deal.salesperson_id,
+    // every deal column goes to the master list; the ones below are worked out here
+    board.rows.push(Object.assign({}, deal, {
       owner_name: deal.salesperson_id ? (owner || deal.salesperson_id) : rules.unassigned_label,
-      account_name_typed: deal.account_name_typed,
       account_name: firm ? firm.company_name : deal.account_name_typed,
       account_id: firm ? firm.company_id : "",
-      product: deal.product,
-      deal_value: deal.deal_value,
-      close_probability: deal.close_probability,
-      status: deal.status,
       created_date: realDay_(deal.created_date) || String(deal.created_date),
       expected_close_date: realDay_(deal.expected_close_date) || String(deal.expected_close_date),
       account_type: firm ? firm.account_type : "",
       check_result: found.length === 0 ? "OK" : found.map(problem =>
         (handling[problem.type].action === "fix" ? "Fixed: " : "") + handling[problem.type].message).join("; "),
-      note: input.notes["#" + deal.deal_id] || "",
-      sheet_id: deal.sheet_id,
-      row: deal.row
-    });
+      note: input.notes["#" + deal.deal_id] || ""
+    }));
   });
 
   board.rows.sort((a, b) => compareBySortRules_(a, b, input.sort));
@@ -222,7 +255,8 @@ function runBoardChecks_(board, sortRules, answerKey) {
   add("Master total value = region total minus removed repeats", board.readValue - board.removedValue,
     board.rows.reduce((sum, r) => sum + (isFinite(r.deal_value) ? r.deal_value : 0), 0));
   add("Repeated deals left in the master list", 0, countRepeats(board.rows.map(r =>
-    [r.region_id, r.salesperson_id, r.account_id || r.account_name, r.product, r.deal_value, r.created_date, r.expected_close_date].join("|"))));
+    [r.region_id, r.salesperson_id, r.account_id || r.account_name, r.product, r.package_tier, r.deal_value,
+      r.created_date, r.expected_close_date].join("|"))));
   add("Deal IDs used twice in the master list", 0, countRepeats(board.rows.map(r => r.deal_id)));
   add("Company names not matched to a firm", 0, board.issues.filter(i => i.type === "unknown_name").length);
 

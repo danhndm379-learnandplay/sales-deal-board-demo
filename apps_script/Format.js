@@ -6,6 +6,9 @@
  * Why: people spot a won deal, a weak deal or a data problem faster by colour than by
  * reading, and a drop-down list stops most typing mistakes before they happen.
  *
+ * Every drop-down takes its choices from a tab that a person keeps up to date: Salespeople,
+ * Products, Accounts or the admin lists tab. Add a name or a package there and it appears
+ * in the drop-downs.
  * The drop-downs only WARN (a small red corner) when a value is not on the list; they
  * never block it. The engine then lists the problem on the Issues tab.
  */
@@ -28,6 +31,7 @@ function applyLook_(ss, cfg) {
   regions.forEach(r => styleRegionTab_(ss, cfg, ss.getSheetByName(r.tab_name)));
   styleMasterTab_(ss, cfg);
   styleSupportingTabs_(ss, cfg);
+  addAdminDropdowns_(ss, cfg);
 }
 
 /** A header text as a plain key: "Close probability (%)" stays, "Company ID" becomes "company_id". */
@@ -111,16 +115,17 @@ function highlight_(formula, ranges, fill, text, bold) {
   return rule.setRanges(ranges).build();
 }
 
-/** The colours for status and close probability, shared by the region tabs and the master list. */
-function dealHighlights_(sheet, cfg, statusColumn, probabilityColumn) {
+/** The colours for status, close probability and billing, shared by the region tabs and the master list. */
+function dealHighlights_(sheet, cfg, statusColumn, probabilityColumn, billingColumn) {
   const first = Number(cfg.layout.first_data_row), look = cfg.look;
   const rules = [];
+  // colour one column when it holds exactly this word
+  const word = (column, text, fill, colour, bold) => rules.push(highlight_(
+    '=$' + columnLetter_(column) + first + '="' + text + '"', [dataColumn_(sheet, cfg, column)], fill, colour, bold));
   if (statusColumn > 0) {
-    const cell = "$" + columnLetter_(statusColumn) + first;
-    const range = [dataColumn_(sheet, cfg, statusColumn)];
-    rules.push(highlight_('=' + cell + '="' + cfg.rules.status_won + '"', range, look.good_fill, look.good_text, true));
-    rules.push(highlight_('=' + cell + '="' + cfg.rules.status_lost + '"', range, look.muted_fill, look.muted_text, false));
-    rules.push(highlight_('=' + cell + '="' + cfg.rules.status_open + '"', range, look.info_fill, look.info_text, true));
+    word(statusColumn, cfg.rules.status_won, look.good_fill, look.good_text, true);
+    word(statusColumn, cfg.rules.status_lost, look.muted_fill, look.muted_text, false);
+    word(statusColumn, cfg.rules.status_open, look.info_fill, look.info_text, true);
   }
   if (probabilityColumn > 0) {
     const cell = "$" + columnLetter_(probabilityColumn) + first;
@@ -131,15 +136,20 @@ function dealHighlights_(sheet, cfg, statusColumn, probabilityColumn) {
       range, look.warn_fill, look.warn_text, false));
     rules.push(highlight_("=AND(ISNUMBER(" + cell + ")," + cell + "<" + medium + ")", range, look.muted_fill, look.muted_text, false));
   }
+  if (billingColumn > 0) {
+    word(billingColumn, cfg.rules.billing_paid, look.good_fill, look.good_text, true);
+    word(billingColumn, cfg.rules.billing_invoiced, look.info_fill, look.info_text, false);
+    word(billingColumn, cfg.rules.billing_overdue, look.bad_fill, look.bad_text, true);
+    word(billingColumn, cfg.rules.billing_none, look.muted_fill, look.muted_text, false);
+  }
   return rules;
 }
 
-/** Put a drop-down list on one column. 'source' is either a list of words or a range of cells. */
+/** Put a drop-down list on one column. 'source' is the range of cells that holds the choices. */
 function addDropdown_(sheet, cfg, column, source) {
   if (column < 1) return;
   const builder = SpreadsheetApp.newDataValidation();
-  if (Array.isArray(source)) builder.requireValueInList(source, true);
-  else builder.requireValueInRange(source, true);
+  builder.requireValueInRange(source, true);
   dataColumn_(sheet, cfg, column).setDataValidation(builder.setAllowInvalid(true).build());
 }
 
@@ -151,18 +161,28 @@ function listSource_(ss, cfg, role, heading) {
   return dataColumn_(sheet, cfg, column);
 }
 
+// Each deal drop-down: [deal column, tab that holds the choices, that list's column heading]
+const DEAL_DROPDOWNS = [
+  ["salesperson_id", "salespeople", "salesperson_name"],
+  ["account_name_typed", "accounts", "company_name"],
+  ["product", "products", "product_name"],
+  ["package_tier", "admin_lists", "Package tier"],
+  ["delivery_site", "admin_lists", "Delivery site"],
+  ["status", "admin_lists", "Status"],
+  ["close_probability", "admin_lists", "Close probability (%)"],
+  ["setup_choice", "admin_lists", "Setup"],
+  ["training_choice", "admin_lists", "Training"],
+  ["support_choice", "admin_lists", "Support"],
+  ["billing_status", "admin_lists", "Billing status"]
+];
+
 /** A region tab: drop-downs for typing, colours for reading, problem deals marked in red. */
 function styleRegionTab_(ss, cfg, sheet) {
   const columnOf = field => headingColumn_(sheet, cfg, cfg.columns.filter(c => c.field === field)[0].header);
   const first = Number(cfg.layout.first_data_row);
 
   stripeRows_(sheet, cfg, cfg.columns.length);
-  addDropdown_(sheet, cfg, columnOf("salesperson_id"), listSource_(ss, cfg, "salespeople", "salesperson_name"));
-  addDropdown_(sheet, cfg, columnOf("account_name_typed"), listSource_(ss, cfg, "accounts", "company_name"));
-  addDropdown_(sheet, cfg, columnOf("product"), listSource_(ss, cfg, "products", "product_name"));
-  addDropdown_(sheet, cfg, columnOf("status"), [cfg.rules.status_won, cfg.rules.status_lost, cfg.rules.status_open]);
-  addDropdown_(sheet, cfg, columnOf("close_probability"),
-    cfg.look.probability_choices.split(",").map(s => s.trim()));
+  DEAL_DROPDOWNS.forEach(d => addDropdown_(sheet, cfg, columnOf(d[0]), listSource_(ss, cfg, d[1], d[2])));
 
   // the deal ID turns red when this deal is listed on the Issues tab
   const idColumn = columnOf("deal_id");
@@ -171,11 +191,15 @@ function styleRegionTab_(ss, cfg, sheet) {
     + columnLetter_(idColumn) + first + ")>0)", [dataColumn_(sheet, cfg, idColumn)],
     cfg.look.bad_fill, cfg.look.bad_text, true)];
   sheet.setConditionalFormatRules(rules.concat(
-    dealHighlights_(sheet, cfg, columnOf("status"), columnOf("close_probability"))));
+    dealHighlights_(sheet, cfg, columnOf("status"), columnOf("close_probability"), columnOf("billing_status"))));
 
-  ["close_probability", "status", "created_date", "expected_close_date"].forEach(field => {
+  ["close_probability", "status", "created_date", "expected_close_date", "billing_status"].forEach(field => {
     dataColumn_(sheet, cfg, columnOf(field)).setHorizontalAlignment("center");
   });
+  // the deal value is worked out by the script, so it looks different from the columns you type in
+  dataColumn_(sheet, cfg, columnOf("deal_value")).setBackground(cfg.look.muted_fill).setFontWeight("bold");
+  sheet.getRange(Number(cfg.layout.header_row), columnOf("deal_value"))
+    .setNote("Worked out for you: the amount columns added up. Change an amount, not this cell.");
   // the region ID repeats the tab's own name, so it is tucked away
   sheet.hideColumns(columnOf("region_id"));
 }
@@ -205,9 +229,10 @@ function styleMasterTab_(ss, cfg) {
     rules.push(highlight_('=' + cellOf("account_type") + '="' + cfg.rules.tag_new + '"', rangeOf("account_type"),
       look.new_fill, look.new_text, true));
   }
-  sheet.setConditionalFormatRules(rules.concat(dealHighlights_(sheet, cfg, columnOf("status"), columnOf("close_probability"))));
+  sheet.setConditionalFormatRules(rules.concat(
+    dealHighlights_(sheet, cfg, columnOf("status"), columnOf("close_probability"), columnOf("billing_status"))));
 
-  ["close_probability", "status", "created_date", "expected_close_date", "account_type"].forEach(field => {
+  ["close_probability", "status", "created_date", "expected_close_date", "account_type", "billing_status"].forEach(field => {
     if (columnOf(field) > 0) dataColumn_(sheet, cfg, columnOf(field)).setHorizontalAlignment("center");
   });
   const noteColumn = columnOf("note");
@@ -220,7 +245,18 @@ function styleMasterTab_(ss, cfg) {
   if (columnOf("check_result") > 0) sheet.setColumnWidth(columnOf("check_result"), 280);
 }
 
-/** Issues, Checks and the admin lists: a colour for each state. */
+/** Drop-downs on the other tabs a person edits, fed by the admin lists. */
+function addAdminDropdowns_(ss, cfg) {
+  // [tab role, column heading on that tab, heading of the list on the admin lists tab]
+  [["delivery_tracker", "admin_owner", "Delivery owner"],
+    ["delivery_tracker", "delivery_status", "Delivery status"],
+    ["accounts", "account_type", "Account type"]].forEach(entry => {
+    const sheet = ss.getSheetByName(cfg.tabs[entry[0]]);
+    addDropdown_(sheet, cfg, headingColumn_(sheet, cfg, entry[1]), listSource_(ss, cfg, "admin_lists", entry[2]));
+  });
+}
+
+/** Issues, Checks, delivery, account and product lists: a colour for each state. */
 function styleSupportingTabs_(ss, cfg) {
   const look = cfg.look, first = Number(cfg.layout.first_data_row);
   // [tab role, column heading, text to match, fill, text colour]

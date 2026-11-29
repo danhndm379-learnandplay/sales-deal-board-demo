@@ -102,6 +102,10 @@ test("every master row matches the answer worked out from the CSV files", () => 
       "Account": firm.company_name, "Account ID": firm.company_id, "Product": d.product,
       "Deal value": Number(d.deal_value), "Close probability (%)": Number(d.close_probability),
       "Status": d.status, "Created date": d.created_date, "Expected close date": d.expected_close_date,
+      "Package tier": d.package_tier, "Delivery site": d.delivery_site, "Billing status": d.billing_status,
+      "Invoice number": d.invoice_number, "Setup": d.setup_choice, "Setup amount": Number(d.setup_amount),
+      "Training": d.training_choice, "Training amount": Number(d.training_amount), "Support": d.support_choice,
+      "Support amount": Number(d.support_amount), "Other amount": Number(d.other_amount),
       "Account type (New or Existing)": firm.account_type, "Note": ""
     };
     Object.keys(want).forEach(h => assert.strictEqual(row[h], want[h], `${d.deal_id} ${h}`));
@@ -233,9 +237,9 @@ test("mistakes made while editing are each flagged", () => {
   typeInto(env, region, at(), "Close probability (%)", 150);
   assert.deepStrictEqual(types(), ["probability_out_of_range"]);
   typeInto(env, region, at(), "Close probability (%)", Number(deal.close_probability));
-  typeInto(env, region, at(), "Deal value", "lots");
+  typeInto(env, region, at(), "Other amount", "lots");
   assert.deepStrictEqual(types(), ["bad_value"]);
-  typeInto(env, region, at(), "Deal value", Number(deal.deal_value));
+  typeInto(env, region, at(), "Other amount", Number(deal.other_amount));
   typeInto(env, region, at(), "Expected close date", "2026-02-30");
   assert.deepStrictEqual(types(), ["impossible_date"]);
 });
@@ -246,8 +250,8 @@ test("entering a deal twice removes the second copy; a new deal is added", () =>
   const sheet = env.tab(region);
   const source = findDeal(env, region, deal.deal_id)._row, newRow = sheet.getLastRow() + 1;
   const copyRow = id => {
-    for (let c = 1; c <= 10; c++) sheet.set(newRow, c, c === 1 ? id : sheet.get(source, c));
-    env.api.onEdit({ source: env.ss, range: sheet.getRange(newRow, 1, 1, 10) });
+    for (let c = 1; c <= 21; c++) sheet.set(newRow, c, c === 1 ? id : sheet.get(source, c));
+    env.api.onEdit({ source: env.ss, range: sheet.getRange(newRow, 1, 1, 21) });
   };
   const count = master(env).length;
   copyRow("D9001");
@@ -255,7 +259,7 @@ test("entering a deal twice removes the second copy; a new deal is added", () =>
   assert.ok(issues(env).some(i => i["Deal ID"] === "D9001" && i["Problem type"] === "repeated_deal"));
 
   const at = findDeal(env, region, "D9001")._row;
-  typeInto(env, region, at, "Deal value", 12345);
+  typeInto(env, region, at, "Other amount", Number(deal.other_amount) + 700);
   assert.strictEqual(master(env).length, count + 1, "once it differs it is a new deal");
   assert.ok(master(env).some(r => r["Deal ID"] === "D9001"));
 });
@@ -265,7 +269,7 @@ test("a deleted row updates the board through the rows-changed trigger", () => {
   const deal = cleanOpenDeal(), region = regionNames[deal.region_id];
   const sheet = env.tab(region), row = findDeal(env, region, deal.deal_id)._row, last = sheet.getLastRow();
   // delete the row the way Google does: the rows below move up
-  for (let r = row; r <= last; r++) for (let c = 1; c <= 10; c++) {
+  for (let r = row; r <= last; r++) for (let c = 1; c <= 21; c++) {
     const next = sheet.cells.get(`${r + 1},${c}`);
     if (next === undefined) sheet.cells.delete(`${r},${c}`); else sheet.cells.set(`${r},${c}`, next);
   }
@@ -321,10 +325,11 @@ test("a new region is added with settings only, no code change", () => {
   const env = board();
   const sample = env.tab(Object.values(regionNames)[0]);
   const added = env.ss.insertSheet("Gullhaven");
-  for (let c = 1; c <= 10; c++) { added.set(1, c, c === 1 ? "Illustrative data" : ""); added.set(2, c, sample.get(2, c)); }
+  for (let c = 1; c <= 21; c++) { added.set(1, c, c === 1 ? "Illustrative data" : ""); added.set(2, c, sample.get(2, c)); }
   const firm = Object.values(firms)[0];
-  ["D9100", "R07", "S01", firm.company_name, "Plan Starter", 15000, 40, "Open", "2026-11-01", "2027-01-15"]
-    .forEach((v, i) => { added.formats.set(`3,${i + 1}`, i >= 8 ? "@" : "General"); added.set(3, i + 1, v); });
+  ["D9100", "R07", "S01", firm.company_name, "Plan Starter", "Plus", "Online", "Open", 40, "2026-11-01",
+    "2027-01-15", "Basic setup", 15000, "None", 0, "None", 0, 0, "", "Not invoiced", ""]
+    .forEach((v, i) => { added.formats.set(`3,${i + 1}`, i === 9 || i === 10 ? "@" : "General"); added.set(3, i + 1, v); });
   const config = env.tab("Config");
   let at = 1;
   while (config.get(at, 1) !== "[Regions]") at++;
@@ -364,18 +369,74 @@ function notOnList(env, sheet) {
   return counts;
 }
 
-test("each region tab has five drop-down lists, and only the planted name variants are flagged", () => {
+test("typing an amount works out the deal value on the region tab and the master list", () => {
+  const env = board();
+  const deal = cleanOpenDeal(), region = regionNames[deal.region_id];
+  const at = () => findDeal(env, region, deal.deal_id);
+  typeInto(env, region, at()._row, "Other amount", 2500);
+  const wanted = Number(deal.deal_value) - Number(deal.other_amount) + 2500;
+  assert.strictEqual(at()["Deal value (calculated)"], wanted);
+  assert.strictEqual(master(env).filter(r => r["Deal ID"] === deal.deal_id)[0]["Deal value"], wanted);
+  typeInto(env, region, at()._row, "Deal value (calculated)", 1);
+  assert.strictEqual(at()["Deal value (calculated)"], wanted, "a typed total is replaced by the sum");
+  typeInto(env, region, at()._row, "Other amount", "");
+  assert.strictEqual(at()["Deal value (calculated)"], wanted - 2500, "an empty amount counts as nothing");
+});
+
+test("an add-on or billing entry that does not agree is flagged", () => {
+  const env = board();
+  const deal = cleanOpenDeal(), region = regionNames[deal.region_id];
+  const types = () => issues(env).filter(i => i["Deal ID"] === deal.deal_id).map(i => i["Problem type"]);
+  const at = () => findDeal(env, region, deal.deal_id)._row;
+  const bought = ["Setup", "Training", "Support"].filter(h => deal[h.toLowerCase() + "_choice"] !== "None")[0];
+  typeInto(env, region, at(), bought, "None");
+  assert.deepStrictEqual(types(), ["addon_mismatch"]);
+  typeInto(env, region, at(), bought, deal[bought.toLowerCase() + "_choice"]);
+  assert.deepStrictEqual(types(), []);
+  typeInto(env, region, at(), "Billing status", "Paid");
+  assert.deepStrictEqual(types(), ["billing_mismatch"]);
+});
+
+test("every drop-down reads its choices from an admin tab", () => {
+  const env = board();
+  const sources = sheet => Object.fromEntries(sheet.validations.map(v => [String(sheet.get(2, v.range.c)),
+    v.rule.source.sheet.getName() + " > " + v.rule.source.sheet.get(2, v.rule.source.c)]));
+  const lists = name => "Admin Lists > " + name;
+  assert.deepStrictEqual(sources(env.tab(Object.values(regionNames)[0])), {
+    "Owner": "Salespeople > Salesperson name", "Account (as typed)": "Accounts > Company name",
+    "Product": "Products > Product name", "Package tier": lists("Package tier"),
+    "Delivery site": lists("Delivery site"), "Status": lists("Status"),
+    "Close probability (%)": lists("Close probability (%)"), "Setup": lists("Setup"),
+    "Training": lists("Training"), "Support": lists("Support"), "Billing status": lists("Billing status") });
+  assert.deepStrictEqual(sources(env.tab("Delivery Tracker")), {
+    "Admin owner": lists("Delivery owner"), "Delivery status": lists("Delivery status") });
+  assert.deepStrictEqual(sources(env.tab("Accounts")), { "Account type": lists("Account type") });
+  ["Delivery Tracker", "Accounts"].forEach(name =>
+    assert.ok(Object.values(notOnList(env, env.tab(name))).every(n => n === 0), name + " must have no flags"));
+});
+
+test("a choice added on the admin lists tab is inside its drop-down's list", () => {
+  const env = board();
+  const region = env.tab(Object.values(regionNames)[0]);
+  const rule = region.validations.filter(v => region.get(2, v.range.c) === "Package tier")[0].rule;
+  const row = 3 + table("admin_lists.csv").filter(r => r.package_tier !== "").length;
+  env.tab("Admin Lists").set(row, rule.source.c, "Extra tier");
+  assert.ok(rule.source.r <= row && row < rule.source.r + rule.source.nr, "the list must reach the new row");
+});
+
+test("each region tab has eleven drop-down lists, and only the planted name variants are flagged", () => {
   const env = board();
   const total = {};
   Object.values(regionNames).forEach(name => {
     const sheet = env.tab(name);
-    assert.strictEqual(sheet.validations.length, 5, name);
+    assert.strictEqual(sheet.validations.length, 11, name);
     assert.ok(sheet.validations.every(v => v.rule.allowInvalid === true), "drop-downs must warn, never block");
     Object.entries(notOnList(env, sheet)).forEach(([heading, n]) => { total[heading] = (total[heading] || 0) + n; });
   });
   const variants = planted.filter(k => k.problem_type === "typed_name_variant").length;
-  assert.deepStrictEqual(total, { "Owner": 0, "Account (as typed)": variants, "Product": 0, "Status": 0,
-    "Close probability (%)": 0 });
+  assert.deepStrictEqual(total, { "Owner": 0, "Account (as typed)": variants, "Product": 0, "Package tier": 0,
+    "Delivery site": 0, "Status": 0, "Close probability (%)": 0, "Setup": 0, "Training": 0, "Support": 0,
+    "Billing status": 0 });
 });
 
 test("highlight rules point at the right columns", () => {
@@ -417,7 +478,7 @@ test("the list stays formatted after an edit rebuilds it", () => {
   typeInto(env, region, findDeal(env, region, deal.deal_id)._row, "Close probability (%)",
     deal.close_probability === "90" ? 10 : 90);
   assert.strictEqual(env.tab("All Deals").rules.length, rules);
-  assert.strictEqual(env.tab(region).validations.length, 5);
+  assert.strictEqual(env.tab(region).validations.length, 11);
 });
 
 test("a wrong colour or an unknown tab in the Look settings is caught", () => {
