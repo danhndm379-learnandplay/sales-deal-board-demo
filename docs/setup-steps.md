@@ -39,7 +39,7 @@ Setup **clears every tab it builds**, including anything you typed. Use a Sheet 
    - Click **Review permissions**, choose your account.
    - If you see "Google hasn't verified this app", click **Advanced**, then **Go to (project name) (unsafe)**, then **Allow**.
    - The script only reads and writes this one Sheet.
-3. Wait. This can take a minute or so. Go back to the Sheet tab. You should see a small message "Setup complete: 34 tabs, 306 deals in 6 region tabs."
+3. Wait. This can take a minute or so. Go back to the Sheet tab. You should see a small message "Setup complete: 34 tabs, 906 deals in 6 region tabs."
 
 ## What you should see
 
@@ -59,15 +59,15 @@ Setup **clears every tab it builds**, including anything you typed. Use a Sheet 
 
 | Tab | Rows of data |
 |---|---|
-| Six region tabs, together | 306 deals |
-| Last Week | 299 |
+| Six region tabs, together | 906 deals |
+| Last Week | 892 |
 | Targets | 216 |
-| Spend History | 171 |
-| Delivery Tracker | 131 |
-| Contacts | 120 |
-| Name Map | 67 |
-| Accounts | 57 |
-| Answer Key | 35 |
+| Spend History | 183 |
+| Delivery Tracker | 450 |
+| Contacts | 126 |
+| Name Map | 68 |
+| Accounts | 61 |
+| Answer Key | 41 |
 | Salespeople | 18 |
 | Calling Codes | 12 |
 | Products, Lead Routing | 6 each |

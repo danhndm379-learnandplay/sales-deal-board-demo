@@ -30,11 +30,11 @@ from datetime import date, timedelta
 # (product name, category, list price, active). List prices are for display
 # only; they do not set deal values. "Plan Legacy" is retired and has no deals.
 PRODUCT_CATALOGUE = [
-    ("Plan Starter", "Plan", 12000, "Yes"),
-    ("Plan Standard", "Plan", 28000, "Yes"),
-    ("Plan Premium", "Plan", 60000, "Yes"),
-    ("Add-on Analytics", "Add-on", 9000, "Yes"),
-    ("Add-on Support", "Add-on", 6000, "Yes"),
+    ("Plan Starter", "Plan", 16000, "Yes"),
+    ("Plan Standard", "Plan", 24000, "Yes"),
+    ("Plan Premium", "Plan", 38000, "Yes"),
+    ("Add-on Analytics", "Add-on", 14000, "Yes"),
+    ("Add-on Support", "Add-on", 12000, "Yes"),
     ("Plan Legacy", "Plan", 20000, "No"),
 ]
 
@@ -84,14 +84,14 @@ def make_products():
 
 
 def make_targets(rng, salespeople):
-    """One target per salesperson per month, between 20,000 and 50,000.
+    """One target per salesperson per month, between 30,000 and 60,000.
 
     Each person has a usual level, and each month moves a little around it.
     Why: Monthly Performance compares won value with these targets.
     """
     rows = []
     for sid, _, _ in salespeople:
-        usual = rng.randrange(25000, 45001, 1000)
+        usual = rng.randrange(35000, 55001, 1000)
         for month in TARGET_MONTHS:
             rows.append([sid, month, usual + rng.choice([-5000, 0, 5000])])
     return rows
@@ -134,11 +134,13 @@ def make_contacts(rng, companies, names):
     return rows
 
 
-def make_spend_history(rng, companies):
+def make_spend_history(rng, companies, quiet_firms):
     """Spend per firm for 2023, 2024 and 2025.
 
     A "New" firm shows zero every year. An "Existing" firm has at least one
-    year above zero. This history is kept apart from the deals on the board.
+    year above zero. A "quiet" firm always has spend in 2025: it bought
+    recently and has nothing in play now, which is the most useful kind of
+    white space. This history is kept apart from the deals on the board.
     """
     rows = []
     for company in companies:
@@ -149,7 +151,7 @@ def make_spend_history(rng, companies):
             for i in range(len(HISTORY_YEARS)):
                 if rng.random() >= 0.15:          # some years have no spend
                     spend[i] = int(round(usual * rng.uniform(0.7, 1.3), -2))
-            if sum(spend) == 0:
+            if sum(spend) == 0 or (company_id in quiet_firms and spend[-1] == 0):
                 spend[-1] = usual
         for year, amount in zip(HISTORY_YEARS, spend):
             rows.append([company_id, year, amount])
@@ -176,7 +178,7 @@ def make_won_deal_details(rng, today, deals, answer_key, admins):
         months = rng.choices(CONTRACT_MONTHS, weights=CONTRACT_WEIGHTS)[0]
         due = start + timedelta(days=rng.randint(7, 30))
         # older jobs are mostly finished; jobs not yet due are mostly not
-        weights = [80, 12, 8] if due < today else [20, 40, 40]
+        weights = [95, 3, 2] if due < today else [20, 40, 40]
         status = rng.choices(DELIVERY_STATUSES, weights=weights)[0]
         rows.append([deal["deal_id"], start.isoformat(),
                      add_months(start, months).isoformat(),
@@ -235,7 +237,7 @@ def make_leads(rng, calling_codes, prospect_names, contact_names):
 # ---------------------------------------------------------------------------
 def build_and_write(seed, today, out_dir, write_csv, regions, salespeople,
                     companies, deals, answer_key, first_names, surnames,
-                    prospect_pool):
+                    prospect_pool, quiet_firms):
     """Make every extra file and save it. Returns the row count of each file.
 
     'prospect_pool' is a list of invented firm names that no current firm uses.
@@ -254,7 +256,7 @@ def build_and_write(seed, today, out_dir, write_csv, regions, salespeople,
     products = make_products()
     targets = make_targets(stream(11), salespeople)
     contacts = make_contacts(stream(12), companies, names)
-    history = make_spend_history(stream(13), companies)
+    history = make_spend_history(stream(13), companies, quiet_firms)
     details = make_won_deal_details(stream(14), today, deals, answer_key, admins)
     codes = make_calling_codes(stream(15), regions, salespeople)
     prospects = stream(16).sample(prospect_pool, N_LEADS)

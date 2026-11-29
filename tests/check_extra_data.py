@@ -90,9 +90,9 @@ pairs = {(t["salesperson_id"], t["month"]) for t in targets}
 check("targets: 216 rows, one per salesperson per month",
       len(targets) == 216 and len(pairs) == 216 and len(months) == 12
       and {p for p, _ in pairs} == set(people))
-check("targets: Dec 2025 to Nov 2026, values 20,000 to 50,000",
+check("targets: Dec 2025 to Nov 2026, values 30,000 to 60,000",
       months[0] == "2025-12" and months[-1] == "2026-11"
-      and all(20000 <= int(t["target_value"]) <= 50000 for t in targets))
+      and all(30000 <= int(t["target_value"]) <= 60000 for t in targets))
 
 # --- which won deals are usable (worked out again from deals.csv) -----------
 seen, usable, with_owner_missing = set(), {}, 0
@@ -159,8 +159,8 @@ check("contacts: unique ids and emails, example.com only, phones cannot be diall
 by_firm = {}
 for r in history:
     by_firm.setdefault(r["company_id"], {})[r["year"]] = int(r["spend"])
-check("spend history: 57 firms x 3 years (2023 to 2025), no negative values",
-      len(history) == 171 and set(by_firm) == set(firms)
+check("spend history: every firm x 3 years (2023 to 2025), no negative values",
+      len(history) == 3 * len(firms) and set(by_firm) == set(firms)
       and all(set(v) == {"2023", "2024", "2025"} for v in by_firm.values())
       and all(x >= 0 for v in by_firm.values() for x in v.values()))
 check("spend history: New firms are all zero, Existing firms have some spend",
@@ -192,6 +192,83 @@ check("leads: 4 routed, 2 need review (1 unknown code, 1 blank phone)",
       [e["expected_result"] for e in expected].count("Routed") == 4
       and [e["expected_result"] for e in expected].count("Needs review") == 2
       and sum(l["phone"] == "" for l in leads) == 1)
+
+# --- will the reports make sense? -------------------------------------------
+# These rules protect the demo: a report built on this data must show
+# believable numbers, not empty or wild ones.
+name_map = {r["typed_name"]: r["company_id"] for r in read("name_map.csv")}
+answer_key = read("planted_problems.csv")
+planted_overdue = {k["deal_id"] for k in answer_key
+                   if k["problem_type"] == "open_past_expected_close"}
+
+per_month = {}
+for d in usable.values():
+    if d["salesperson_id"]:
+        slot = (d["salesperson_id"], d["expected_close_date"][:7])
+        per_month[slot] = per_month.get(slot, 0) + int(d["deal_value"])
+ratios = [per_month.get((t["salesperson_id"], t["month"]), 0) / int(t["target_value"])
+          for t in targets]
+year_ratio = sum(per_month.values()) / sum(int(t["target_value"]) for t in targets)
+
+check("monthly: every usable won deal closes in a month that has targets",
+      all(d["expected_close_date"][:7] in months for d in usable.values()))
+wins_by_month = {m: sum(d["expected_close_date"].startswith(m) for d in usable.values())
+                 for m in months}
+check("monthly: every month has at least 20 won deals",
+      min(wins_by_month.values()) >= 20, f"fewest: {min(wins_by_month.values())}")
+zero = sum(r == 0 for r in ratios) / len(ratios)
+huge = sum(r > 3 for r in ratios) / len(ratios)
+check("monthly: no more than 20% of salesperson-months are empty",
+      zero <= 0.20, f"{zero:.0%} empty")
+check("monthly: no more than 3% of salesperson-months are above 300% of target",
+      huge <= 0.03, f"{huge:.0%} above 300%")
+check("monthly: the year's won value is 80% to 120% of the year's targets",
+      0.8 <= year_ratio <= 1.2, f"{year_ratio:.0%}")
+
+by_region = {r: sum(d["region_id"] == r for d in deals) for r in regions}
+check("regions: every region has at least 100 deals",
+      min(by_region.values()) >= 100,
+      f"smallest {min(by_region.values())}, largest {max(by_region.values())}")
+
+overdue_open = set()
+for d in deals:
+    start, end = real_date(d["created_date"]), real_date(d["expected_close_date"])
+    if d["status"] == "Open" and start and end and start <= end < DEMO_TODAY:
+        overdue_open.add(d["deal_id"])
+open_count = sum(d["status"] == "Open" for d in deals)
+check("pipeline: the only open deals past their close date are the planted ones",
+      overdue_open == planted_overdue and len(planted_overdue) == 6,
+      f"{len(overdue_open)} of {open_count} open deals")
+
+in_play = {name_map[d["account_name_typed"]] for d in deals
+           if d["status"] in ("Won", "Open")}
+white_space = [c for c in firms
+               if sum(by_firm[c].values()) > 0 and c not in in_play]
+check("white space: 8 to 12 firms spent before and have nothing won or open now",
+      8 <= len(white_space) <= 12, f"{len(white_space)} firms")
+check("white space: each of those firms spent money in 2025",
+      all(by_firm[c]["2025"] > 0 for c in white_space))
+
+this_week = {d["deal_id"]: d for d in deals
+             if d["deal_id"] not in {k["deal_id"] for k in answer_key
+                                     if k["problem_type"] == "repeated_deal"}}
+last_week = {d["deal_id"]: d for d in read("deals_last_week.csv")}
+both = set(this_week) & set(last_week)
+changes = {
+    "added": len(set(this_week) - set(last_week)),
+    "removed": len(set(last_week) - set(this_week)),
+    "closed": sum(last_week[i]["status"] == "Open" and this_week[i]["status"] != "Open"
+                  for i in both),
+    "value changed": sum(last_week[i]["deal_value"] != this_week[i]["deal_value"]
+                         for i in both),
+    "probability changed": sum(
+        last_week[i]["status"] == "Open" and this_week[i]["status"] == "Open"
+        and last_week[i]["close_probability"] != this_week[i]["close_probability"]
+        for i in both),
+}
+check("weekly: every kind of change appears between last week and this week",
+      all(v > 0 for v in changes.values()),
+      ", ".join(f"{k}: {v}" for k, v in changes.items()))
 
 # --- names ------------------------------------------------------------------
 person_names = ([p["salesperson_name"] for p in people.values()]

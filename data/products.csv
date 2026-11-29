@@ -1,7 +1,7 @@
 product_id,product_name,category,list_price,active
-P01,Plan Starter,Plan,12000,Yes
-P02,Plan Standard,Plan,28000,Yes
-P03,Plan Premium,Plan,60000,Yes
-P04,Add-on Analytics,Add-on,9000,Yes
-P05,Add-on Support,Add-on,6000,Yes
+P01,Plan Starter,Plan,16000,Yes
+P02,Plan Standard,Plan,24000,Yes
+P03,Plan Premium,Plan,38000,Yes
+P04,Add-on Analytics,Add-on,14000,Yes
+P05,Add-on Support,Add-on,12000,Yes
 P06,Plan Legacy,Plan,20000,No

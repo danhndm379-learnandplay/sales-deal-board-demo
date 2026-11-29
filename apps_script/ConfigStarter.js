@@ -152,7 +152,8 @@ const STARTER = {
     ["missing_owner", "flag", "No owner; shown as the unassigned label"],
     ["close_before_created", "flag", "Expected close date is before the created date"],
     ["impossible_date", "flag", "A date that does not exist on a calendar"],
-    ["won_but_probability_not_100", "flag", "Won deal whose probability is not the won probability"]
+    ["won_but_probability_not_100", "flag", "Won deal whose probability is not the won probability"],
+    ["open_past_expected_close", "flag", "Open deal whose expected close date is before the demo's today"]
   ],
 
   // Headers of the test leads tab (one lead per row, kept as JSON text)

@@ -4,12 +4,15 @@ ILLUSTRATIVE DATA ONLY. Every region, company, person, product and number
 below is invented. Nothing comes from a real employer, client or person.
 
 WHAT THIS SCRIPT DOES, IN PLAIN WORDS
-  1. It invents a small sales world: 6 regions, 18 salespeople, about 57
-     companies (some are parent firms with subsidiaries) and 300 deals.
+  1. It invents a small sales world: 6 regions, 18 salespeople, about 60
+     companies (some are parent firms with subsidiaries) and 900 deals. The
+     board year runs from December 2025 to the demo's "today". A few Existing
+     firms are "quiet": they spent money in earlier years but have nothing won
+     or open now. These are the gaps ("white space") a sales team should chase.
   2. It checks that this clean world makes sense (links, dates, names).
   3. It then PLANTS a few known mistakes into this week's deals: repeated
-     deals, a missing owner, wrong dates, a wrong probability and company
-     names typed in a different style. Each planted mistake is written into
+     deals, a missing owner, wrong dates, a wrong probability, open deals past
+     their close date and company names typed in a different style. Each planted mistake is written into
      an answer key (planted_problems.csv). Why: the checks we build later
      need something to catch, and the answer key lets us prove they caught
      every one.
@@ -50,8 +53,17 @@ import extra_data
 # ---------------------------------------------------------------------------
 SEED = 42                          # fixed random seed: same result every run
 TODAY = date(2026, 11, 24)         # fixed "today", so dates do not drift
-WINDOW_DAYS = 365                  # deals are created in the last 12 months
-N_DEALS = 300
+BOARD_START = date(2025, 12, 1)    # first month of the board year (and of the targets)
+SHORTEST_DEAL_DAYS = 14            # a deal closes 14 to 120 days after it is created
+LONGEST_DEAL_DAYS = 120
+# deals may start before the board year, so that December 2025 already has closes
+EARLIEST_CREATED = BOARD_START - timedelta(days=LONGEST_DEAL_DAYS)
+N_DEALS = 900
+WON_AND_LOST_WEIGHTS = [60, 40]    # of the deals that have closed, about 60 percent are won
+VALUE_LOW, VALUE_HIGH = 0.7, 1.3   # deal value = list price of the product x 0.7 to 1.3
+N_QUIET_FIRMS = 10                 # Existing firms with nothing won or open (white space)
+N_QUIET_WITH_LOST_DEAL = 5         # of those, how many tried this year and lost
+MAX_QUIET_PER_REGION = 2
 PEOPLE_PER_REGION = 3              # 6 regions x 3 = 18 salespeople
 N_PARENTS = 12                     # parent firms that have subsidiaries
 N_STANDALONE = 12                  # firms with no parent and no subsidiaries
@@ -65,6 +77,7 @@ PLANT_COUNTS = {
     "close_before_created": 5,
     "impossible_date": 3,
     "won_but_probability_not_100": 4,
+    "open_past_expected_close": 6,
     "typed_name_variant": 12,
 }
 
@@ -75,13 +88,15 @@ EXPECTED_HANDLING = {
     "close_before_created": "Flag the dates for correction",
     "impossible_date": "Flag the date as not a real calendar day",
     "won_but_probability_not_100": "Flag; a won deal must be 100 percent",
+    "open_past_expected_close": "Flag so the owner updates the date or closes the deal",
     "typed_name_variant": "Map to the standard firm using name_map.csv",
 }
 
 # Last week's snapshot: how many deals changed since then.
 LAST_WEEK_DAYS = 7
-N_PROBABILITY_MOVES = 15           # open deals whose probability moved
-N_VALUE_MOVES = 6                  # deals whose value changed
+N_PROBABILITY_MOVES = 25           # open deals whose probability moved
+N_VALUE_MOVES = 10                 # open deals whose value changed
+N_REMOVED = 3                      # deals that were on last week's board but are gone now
 
 # The columns of the deal files (deals.csv and deals_last_week.csv).
 DEAL_COLUMNS = ["deal_id", "region_id", "salesperson_id", "account_name_typed",
@@ -113,8 +128,11 @@ SURNAME_START = ["Hal", "Bren", "Cor", "Dav", "Ell", "Fal", "Gri", "Jor",
                  "Kes", "Mor", "Pen", "Quen", "Ros", "Sav", "Tal", "Wen"]
 SURNAME_END = ["wyn", "marsh", "lund", "vey", "dell", "sen", "ric", "holt"]
 
-PRODUCTS = ["Plan Starter", "Plan Standard", "Plan Premium",
-            "Add-on Analytics", "Add-on Support"]
+# The products that can be sold, with their list price. They come from the product
+# list in extra_data.py, so there is only one copy of names and prices.
+LIST_PRICE = {name: price for name, _, price, active in extra_data.PRODUCT_CATALOGUE
+              if active == "Yes"}
+PRODUCTS = list(LIST_PRICE)
 
 # Dates that do not exist on a calendar (used for the "impossible date" mistake).
 IMPOSSIBLE_DATES = ["2026-02-30", "2026-04-31", "2026-06-31",
@@ -230,56 +248,107 @@ def make_companies(rng, regions):
         parent_id = new_id()
         parent_type = pick_type()
         companies.append((parent_id, f"{root.capitalize()} Group", "",
-                          rng.choice(region_ids), parent_type))
+                          "", parent_type))
         sectors = rng.sample(SECTOR_WORDS, rng.randint(2, 4))
         for sector in sectors:
             # a subsidiary has the same account type as its parent
             companies.append((new_id(),
                               f"{root.capitalize()} {sector} {LEGAL_SUFFIX}",
-                              parent_id, rng.choice(region_ids), parent_type))
+                              parent_id, "", parent_type))
 
     for root in roots[N_PARENTS:]:
         sector = rng.choice(SECTOR_WORDS)
         companies.append((new_id(),
                           f"{root.capitalize()} {sector} {LEGAL_SUFFIX}",
-                          "", rng.choice(region_ids), pick_type()))
+                          "", "", pick_type()))
+
+    # spread the firms evenly over the regions, in a shuffled order, so that
+    # every region has a fair share of customers
+    order = list(range(len(companies)))
+    rng.shuffle(order)
+    for position, index in enumerate(order):
+        company_id, name, parent, _, account_type = companies[index]
+        companies[index] = (company_id, name, parent,
+                            region_ids[position % len(region_ids)], account_type)
     return companies
 
 
-def make_deals(rng, salespeople, companies):
-    """Make 300 clean deals. Every firm gets at least one deal.
+def pick_quiet_firms(rng, companies):
+    """Choose the Existing firms that will have nothing won or open.
+
+    At most 2 per region. Why: the account summary needs real "white space":
+    firms that spent money before and have no deal in play now.
+    """
+    candidates = [c for c in companies if c[4] == "Existing"]
+    rng.shuffle(candidates)
+    chosen, per_region = [], {}
+    for company in candidates:
+        if per_region.get(company[3], 0) < MAX_QUIET_PER_REGION:
+            chosen.append(company[0])
+            per_region[company[3]] = per_region.get(company[3], 0) + 1
+        if len(chosen) == N_QUIET_FIRMS:
+            return chosen
+    raise AssertionError("not enough Existing firms to make the quiet ones")
+
+
+def make_dates(rng, must_be_closed):
+    """Pick a created date and an expected close date that falls in the board year.
+
+    Why: every closed deal then belongs to a month that has a target, so the
+    monthly figures add up to the yearly total. 'must_be_closed' asks for a
+    close date before today.
+    """
+    while True:
+        created = EARLIEST_CREATED + timedelta(
+            days=rng.randint(0, (TODAY - EARLIEST_CREATED).days))
+        close = created + timedelta(
+            days=rng.randint(SHORTEST_DEAL_DAYS, LONGEST_DEAL_DAYS))
+        if close >= BOARD_START and (close < TODAY or not must_be_closed):
+            return created, close
+
+
+def make_deals(rng, salespeople, companies, quiet_firms):
+    """Make the clean deals.
 
     A deal belongs to a firm, and is owned by a salesperson from the firm's
-    region. Won deals are 100 percent, lost deals 0 percent, open deals 10 to
-    90 percent. Why: this gives the board realistic pipeline and closed
-    revenue to add up. The "company_id" key is used only inside this script;
+    region. A deal whose close date has passed is Won or Lost; a deal whose
+    close date is still ahead is Open. Won deals are 100 percent, lost deals 0
+    percent, open deals 10 to 90 percent. Every firm that is not "quiet" gets
+    deals; some quiet firms get one lost deal and the rest get none. Why: this
+    gives the board a realistic pipeline and closed revenue to add up. The "company_id" key is used only inside this script;
     the CSV shows the name as typed.
     """
     people_by_region = {}
     for sid, _, region_id in salespeople:
         people_by_region.setdefault(region_id, []).append(sid)
     # some salespeople sell more than others, so leaderboards look real
-    person_weight = {s[0]: rng.uniform(0.5, 2.0) for s in salespeople}
+    person_weight = {s[0]: rng.uniform(0.7, 1.4) for s in salespeople}
     company_weight = [rng.uniform(0.3, 2.0) for _ in companies]
 
-    # first: one deal per firm, then the rest picked by weight
-    picks = list(range(len(companies)))
-    extra = N_DEALS - len(companies)
-    picks += rng.choices(range(len(companies)), weights=company_weight, k=extra)
+    # first: one deal per busy firm and one lost deal for some quiet firms,
+    # then the rest picked by weight from the busy firms only
+    busy = [i for i, c in enumerate(companies) if c[0] not in quiet_firms]
+    lost_only = [i for i, c in enumerate(companies)
+                 if c[0] in quiet_firms[:N_QUIET_WITH_LOST_DEAL]]
+    picks = busy + lost_only
+    picks += rng.choices(busy, weights=[company_weight[i] for i in busy],
+                         k=N_DEALS - len(picks))
 
     raw = []
     for idx in picks:
         company_id, _, _, region_id, account_type = companies[idx]
         ids = people_by_region[region_id]
         sid = rng.choices(ids, weights=[person_weight[i] for i in ids])[0]
-        created = TODAY - timedelta(days=rng.randint(0, WINDOW_DAYS - 1))
-        close = created + timedelta(days=rng.randint(14, 120))
-        value = int(round(rng.lognormvariate(10.5, 0.8), -2))
-        value = min(max(value, 2000), 250000)
+        quiet = company_id in quiet_firms
+        created, close = make_dates(rng, must_be_closed=quiet)
+        product = rng.choice(PRODUCTS)
+        value = int(round(LIST_PRICE[product] * rng.uniform(VALUE_LOW, VALUE_HIGH), -2))
 
         # status and close probability
-        if close <= TODAY:
-            status = rng.choices(["Won", "Lost", "Open"], weights=[55, 35, 10])[0]
+        if quiet:
+            status = "Lost"
+        elif close < TODAY:
+            status = rng.choices(["Won", "Lost"], weights=WON_AND_LOST_WEIGHTS)[0]
         else:
             status = "Open"
         if status == "Won":
@@ -290,7 +359,7 @@ def make_deals(rng, salespeople, companies):
             prob = rng.choice([10, 20, 30, 40, 50, 60, 70, 80, 90])
 
         raw.append((created, close, region_id, sid, company_id,
-                    rng.choice(PRODUCTS), value, prob, status))
+                    product, value, prob, status))
 
     raw.sort(key=lambda r: (r[0], r[4], r[3]))   # oldest first, fixed order
     name_of = {c[0]: c[1] for c in companies}
@@ -316,7 +385,7 @@ def make_deals(rng, salespeople, companies):
 # ---------------------------------------------------------------------------
 # Step 2: check the clean world
 # ---------------------------------------------------------------------------
-def run_clean_checks(regions, salespeople, companies, deals):
+def run_clean_checks(regions, salespeople, companies, deals, quiet_firms):
     """Stop with an error if the clean data breaks any rule.
 
     Why: planted mistakes must be the ONLY mistakes. If the clean data was
@@ -346,7 +415,6 @@ def run_clean_checks(regions, salespeople, companies, deals):
         if c[2]:
             assert c[4] == comp[c[2]][4], "subsidiary type differs from parent"
 
-    window_start = TODAY - timedelta(days=WINDOW_DAYS - 1)
     for d in deals:
         assert d["region_id"] in region_ids
         sid = d["salesperson_id"]
@@ -354,14 +422,23 @@ def run_clean_checks(regions, salespeople, companies, deals):
         cid = d["company_id"]
         assert cid in comp and comp[cid][3] == d["region_id"], "company/region mismatch"
         assert d["account_name_typed"] == comp[cid][1], "typed name differs from firm name"
-        assert window_start.isoformat() <= d["created_date"] <= TODAY.isoformat(), "created date outside window"
+        assert EARLIEST_CREATED.isoformat() <= d["created_date"] <= TODAY.isoformat(), "created date outside window"
         assert d["expected_close_date"] >= d["created_date"], "close before created"
+        assert d["expected_close_date"] >= BOARD_START.isoformat(), "closes before the board year"
+        assert (d["status"] == "Open") == (d["expected_close_date"] >= TODAY.isoformat()), \
+            "only deals still ahead of their close date may be open"
         prob, status = d["close_probability"], d["status"]
         assert (status == "Won" and prob == 100) or (status == "Lost" and prob == 0) \
             or (status == "Open" and 10 <= prob <= 90), "probability does not match status"
-        assert 2000 <= d["deal_value"] <= 250000
+        price = LIST_PRICE[d["product"]]
+        assert price * VALUE_LOW - 50 <= d["deal_value"] <= price * VALUE_HIGH + 50, \
+            "deal value is too far from the list price"
 
-    assert {d["company_id"] for d in deals} == set(comp), "some firm has no deal"
+    # every firm has something won or open, except the quiet ones, which have nothing
+    in_play = {d["company_id"] for d in deals if d["status"] in ("Won", "Open")}
+    assert in_play == set(comp) - set(quiet_firms), "quiet firms are not as planned"
+    assert len(quiet_firms) == N_QUIET_FIRMS
+    assert all(comp[c][4] == "Existing" for c in quiet_firms)
 
     # invented names must be unique, and firm names must stay unique after
     # normalising (otherwise a typed variant could point at two firms)
@@ -461,7 +538,19 @@ def plant_problems(rng, clean_deals, companies):
                       f"close_probability changed from 100 to {wrong}"))
         d["close_probability"] = wrong
 
-    # 6. Firm name typed in a different style.
+    # 6. An open deal whose expected close date has already passed.
+    old_enough = (TODAY - timedelta(days=30)).isoformat()
+    for d in take(pool, PLANT_COUNTS["open_past_expected_close"],
+                  ok=lambda deal: deal["status"] == "Open"
+                  and deal["created_date"] <= old_enough):
+        created = date.fromisoformat(d["created_date"])
+        passed = created + timedelta(
+            days=rng.randint(SHORTEST_DEAL_DAYS, (TODAY - created).days - 1))
+        found.append((d["deal_id"], "open_past_expected_close",
+                      f"expected_close_date moved from {d['expected_close_date']} to {passed.isoformat()}"))
+        d["expected_close_date"] = passed.isoformat()
+
+    # 7. Firm name typed in a different style.
     for d in take(pool, PLANT_COUNTS["typed_name_variant"]):
         standard = name_of[d["company_id"]]
         label, typed = rng.choice(variant_options(standard))
@@ -480,7 +569,7 @@ def plant_problems(rng, clean_deals, companies):
     return deals, key
 
 
-def find_problems(deals, standard_names):
+def find_problems(deals, standard_names, as_of=TODAY):
     """Look for the planted kinds of mistake WITHOUT using the answer key.
 
     Returns a set of (deal_id, problem_type). Why: a self-test. If this
@@ -508,6 +597,8 @@ def find_problems(deals, standard_names):
             found.add((d["deal_id"], "impossible_date"))
         elif close < created:
             found.add((d["deal_id"], "close_before_created"))
+        elif d["status"] == "Open" and close < as_of:
+            found.add((d["deal_id"], "open_past_expected_close"))
 
         if d["status"] == "Won" and d["close_probability"] != 100:
             found.add((d["deal_id"], "won_but_probability_not_100"))
@@ -525,8 +616,9 @@ def make_last_week(rng, clean_deals):
 
     Last week: deals created in the last 7 days did not exist yet; deals that
     closed this week were still open; some open deals had another probability;
-    some deals had a smaller value. Why: the weekly archive comparison needs
-    a "before" picture that differs from "now" in known ways.
+    some deals had a smaller value; and a few deals were on the board that are
+    gone now. Why: the weekly archive comparison needs a "before" picture that
+    differs from "now" in known ways.
     """
     cutoff = TODAY - timedelta(days=LAST_WEEK_DAYS)
     existing = [dict(d) for d in clean_deals
@@ -537,7 +629,7 @@ def make_last_week(rng, clean_deals):
     closed_ids = set()
     for d in existing:
         close = date.fromisoformat(d["expected_close_date"])
-        if d["status"] in ("Won", "Lost") and cutoff < close <= TODAY:
+        if d["status"] in ("Won", "Lost") and cutoff <= close < TODAY:
             d["status"] = "Open"
             d["close_probability"] = rng.choice([40, 50, 60, 70, 80, 90])
             closed_ids.add(d["deal_id"])
@@ -566,6 +658,21 @@ def make_last_week(rng, clean_deals):
         assert before != d["deal_value"]
         d["deal_value"] = before
     counts["value_moved"] = len(resized)
+
+    # a few open deals that were deleted during the week. They get ids that
+    # this week's file never uses, and a different product, so they are not
+    # copies of another deal
+    resized_ids = {d["deal_id"] for d in resized}
+    templates = rng.sample([d for d in untouched if d["deal_id"] not in resized_ids],
+                           N_REMOVED)
+    first_free = N_DEALS + PLANT_COUNTS["repeated_deal"] + 1
+    for offset, template in enumerate(templates):
+        gone = dict(template)
+        gone["deal_id"] = f"D{first_free + offset:04d}"
+        gone["product"] = PRODUCTS[(PRODUCTS.index(template["product"]) + 1) % len(PRODUCTS)]
+        gone["deal_value"] = LIST_PRICE[gone["product"]]
+        existing.append(gone)
+    counts["removed_since"] = len(templates)
 
     existing.sort(key=lambda d: d["deal_id"])
     return existing, counts
@@ -610,9 +717,10 @@ def main():
     regions = make_regions()
     salespeople = make_salespeople(rng, regions)
     companies = make_companies(rng, regions)
-    clean_deals = make_deals(rng, salespeople, companies)
+    quiet_firms = pick_quiet_firms(random.Random(SEED + 3), companies)
+    clean_deals = make_deals(rng, salespeople, companies, quiet_firms)
 
-    run_clean_checks(regions, salespeople, companies, clean_deals)
+    run_clean_checks(regions, salespeople, companies, clean_deals, quiet_firms)
 
     # separate random streams, so changing one step never changes the others
     deals, key = plant_problems(random.Random(SEED + 1), clean_deals, companies)
@@ -625,7 +733,9 @@ def main():
         "planted mistakes do not match what the finder sees"
     for problem_type, wanted in PLANT_COUNTS.items():
         assert sum(1 for r in key if r[2] == problem_type) == wanted
-    assert find_problems(last_week, standard_names) == set(), "last week should be clean"
+    assert find_problems(last_week, standard_names,
+                         as_of=TODAY - timedelta(days=LAST_WEEK_DAYS)) == set(), \
+        "last week should be clean"
 
     OUT_DIR.mkdir(exist_ok=True)
     write_csv(OUT_DIR / "regions.csv", ["region_id", "region_name"], regions)
@@ -662,7 +772,7 @@ def main():
         SEED, TODAY, OUT_DIR, write_csv, regions, salespeople, companies,
         deals, key, FIRST_NAMES,
         [(a + b).capitalize() for a in SURNAME_START for b in SURNAME_END],
-        prospect_pool)
+        prospect_pool, quiet_firms)
     print("Extra files (rows):", extra_counts)
 
     print(f"Wrote {len(regions)} regions, {len(salespeople)} salespeople, "

@@ -24,7 +24,7 @@ const REQUIRED_DEAL_FIELDS = ["deal_id", "region_id", "salesperson_id", "account
 const REQUIRED_RULES = ["status_won", "status_lost", "status_open", "probability_won", "probability_lost",
   "open_probability_min", "open_probability_max", "tag_new", "tag_existing", "unassigned_label", "duplicate_fields"];
 const REQUIRED_PROBLEM_TYPES = ["repeated_deal", "typed_name_variant", "missing_owner", "close_before_created",
-  "impossible_date", "won_but_probability_not_100"];
+  "impossible_date", "won_but_probability_not_100", "open_past_expected_close"];
 const ALLOWED_ACTIONS = ["remove", "fix", "flag"];
 const ALLOWED_DIRECTIONS = ["asc", "desc"];
 

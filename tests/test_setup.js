@@ -234,8 +234,8 @@ test("region tabs hold every deal exactly once, with the right types", () => {
     total += rows.length;
   });
   assert.strictEqual(total, dealRows.length);
-  assert.strictEqual(total, 306);
-  assert.strictEqual(seenIds.size, 306);
+  assert.strictEqual(seenIds.size, dealRows.length, "no deal id twice across the region tabs");
+  assert.ok(dealRows.length >= 900, "the demo needs at least 900 deals");
 });
 
 test("planted odd values survive: 3 impossible dates and every odd-spaced name", () => {
@@ -265,29 +265,26 @@ test("supporting tabs match their CSV files cell by cell", () => {
       assert.strictEqual(rows.length, csv.length - 1, tab + " rows");
       rows.forEach((row, i) => assert.deepStrictEqual(row.map(String), csv[i + 1], tab + " row " + (i + 1)));
     });
-  assert.strictEqual(dataRows(ss.getSheetByName("Accounts")).length, 57);
-  assert.strictEqual(dataRows(ss.getSheetByName("Name Map")).length, 67);
   assert.strictEqual(dataRows(ss.getSheetByName("Salespeople")).length, 18);
-  assert.strictEqual(dataRows(ss.getSheetByName("Answer Key")).length, 35);
 });
 
 test("new data tabs match their files cell by cell, with the right types", () => {
   const { ss, api } = makeEnv();
   api.setupDemo();
-  // [tab, file, rows expected, columns that must be real numbers]
-  [["Products", "products.csv", 6, ["list_price"]],
-   ["Targets", "targets.csv", 216, ["target_value"]],
-   ["Contacts", "contacts.csv", 120, []],
-   ["Spend History", "spend_history.csv", 171, ["year", "spend"]],
-   ["Delivery Tracker", "won_deal_details.csv", 131, []],
-   ["Calling Codes", "calling_codes.csv", 12, []]]
-    .forEach(([tab, file, count, numberNames]) => {
+  // [tab, file, columns that must be real numbers]
+  [["Products", "products.csv", ["list_price"]],
+   ["Targets", "targets.csv", ["target_value"]],
+   ["Contacts", "contacts.csv", []],
+   ["Spend History", "spend_history.csv", ["year", "spend"]],
+   ["Delivery Tracker", "won_deal_details.csv", []],
+   ["Calling Codes", "calling_codes.csv", []]]
+    .forEach(([tab, file, numberNames]) => {
       const csv = readCsv(file);
       const sheet = ss.getSheetByName(tab);
       assert.deepStrictEqual(csv[0].map((_, c) => sheet.get(2, c + 1)), csv[0], tab + " header");
       const rows = dataRows(sheet);
-      assert.strictEqual(rows.length, count, tab + " row count");
-      assert.strictEqual(csv.length - 1, count, file + " row count");
+      assert.ok(csv.length > 1, file + " must not be empty");
+      assert.strictEqual(rows.length, csv.length - 1, tab + " row count");
       rows.forEach((row, i) => csv[0].forEach((field, c) => {
         const want = numberNames.includes(field) ? Number(csv[i + 1][c]) : csv[i + 1][c];
         assert.strictEqual(row[c], want, `${tab} row ${i + 1} ${field}`);
@@ -295,7 +292,7 @@ test("new data tabs match their files cell by cell, with the right types", () =>
     });
 });
 
-test("Last Week holds last week's 299 deals with the region tab headers", () => {
+test("Last Week holds every one of last week's deals, with the region tab headers", () => {
   const { ss, api } = makeEnv();
   api.setupDemo();
   const csv = readCsv("deals_last_week.csv");
@@ -303,7 +300,7 @@ test("Last Week holds last week's 299 deals with the region tab headers", () => 
   const regionSheet = ss.getSheetByName(regions[0][1]);
   assert.deepStrictEqual(csv[0].map((_, c) => sheet.get(2, c + 1)), csv[0].map((_, c) => regionSheet.get(2, c + 1)));
   const rows = dataRows(sheet);
-  assert.strictEqual(rows.length, 299);
+  assert.strictEqual(rows.length, csv.length - 1);
   rows.forEach((row, i) => csv[0].forEach((field, c) => {
     const isNumber = field === "deal_value" || field === "close_probability";
     assert.strictEqual(row[c], isNumber ? Number(csv[i + 1][c]) : csv[i + 1][c], `row ${i + 1} ${field}`);
@@ -368,7 +365,7 @@ test("Config tab reads back, passes the checker and holds plain text only", () =
   assert.strictEqual(cfg.layout.header_row, "2");
   assert.strictEqual(cfg.layout.demo_today, "2026-11-24");
   assert.strictEqual(cfg.sort[0].field, "close_probability");
-  assert.strictEqual(cfg.problems.length, 6);
+  assert.strictEqual(cfg.problems.length, 7);
   assert.strictEqual(api.validateConfig_(cfg, ss).length, 0);
   assert.doesNotThrow(() => api.assertConfigOk_(ss));
   const config = ss.getSheetByName("Config");

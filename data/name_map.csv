@@ -1,68 +1,69 @@
 typed_name,company_id,kind
 Dorvik Group,C001,standard
-Dorvik Freight Pty Ltd,C002,standard
-Dorvik Systems Pty Ltd,C003,standard
-Marron Group,C004,standard
-Marron Textiles Pty Ltd,C005,standard
-Marron Foods Pty Ltd,C006,standard
-Rynley Group,C007,standard
-Rynley Supplies Pty Ltd,C008,standard
-Rynley Textiles Pty Ltd,C009,standard
-Hesdane Group,C010,standard
-Hesdane Publishing Pty Ltd,C011,standard
-Hesdane Systems Pty Ltd,C012,standard
-Hesdane Supplies Pty Ltd,C013,standard
-Hesdane Labs Pty Ltd,C014,standard
-Rynthorn Group,C015,standard
-Rynthorn Systems Pty Ltd,C016,standard
-Rynthorn Publishing Pty Ltd,C017,standard
-Bradane Group,C018,standard
-Bradane Packaging Pty Ltd,C019,standard
-Bradane Packaging,C019,variant
-Bradane Systems Pty Ltd,C020,standard
-Bradane  Systems Pty Ltd,C020,variant
-Lumvane Group,C021,standard
-Lumvane Logistics Pty Ltd,C022,standard
-Lumvane Freight Pty Ltd,C023,standard
-Solvik Group,C024,standard
-Solvik Energy Pty Ltd,C025,standard
-Solvik Systems Pty Ltd,C026,standard
-Solvik Systems Pty. Ltd.,C026,variant
-Solvik Textiles Pty Ltd,C027,standard
-Solvik Foods Pty Ltd,C028,standard
-Hesron Group,C029,standard
-Hesron Systems Pty Ltd,C030,standard
-Hesron Logistics Pty Ltd,C031,standard
-Hesron Machinery Pty Ltd,C032,standard
-Solwell Group,C033,standard
-Solwell  Group,C033,variant
-Solwell Freight Pty Ltd,C034,standard
-Solwell Freight,C034,variant
-Solwell Machinery Pty Ltd,C035,standard
-Solwell Logistics Pty Ltd,C036,standard
-Solwell Publishing Pty Ltd,C037,standard
-Solwell Publishing Pty. Ltd.,C037,variant
-Dorvane Group,C038,standard
-Dorvane Energy Pty Ltd,C039,standard
-Dorvane Foods Pty Ltd,C040,standard
-Dorvane Labs Pty Ltd,C041,standard
-Dorvane Machinery Pty Ltd,C042,standard
-Marthorn Group,C043,standard
-Marthorn Freight Pty Ltd,C044,standard
-marthorn freight pty ltd,C044,variant
-Marthorn Machinery Pty Ltd,C045,standard
-Vendane Logistics Pty Ltd,C046,standard
-Kaldane Energy Pty Ltd,C047,standard
-Kaldane  Energy Pty Ltd,C047,variant
-kaldane energy pty ltd,C047,variant
-Fenwell Labs Pty Ltd,C048,standard
-Paxron Freight Pty Ltd,C049,standard
-Hesley Energy Pty Ltd,C050,standard
-Hesley  Energy Pty Ltd,C050,variant
-Torvik Publishing Pty Ltd,C051,standard
-Torron Energy Pty Ltd,C052,standard
-Venora Systems Pty Ltd,C053,standard
-Normere Textiles Pty Ltd,C054,standard
-Solron Freight Pty Ltd,C055,standard
-Braora Textiles Pty Ltd,C056,standard
-Venwell Textiles Pty Ltd,C057,standard
+Dorvik Systems Pty Ltd,C002,standard
+Dorvik Freight Pty Ltd,C003,standard
+Dorvik Publishing Pty Ltd,C004,standard
+Marron Group,C005,standard
+Marron Logistics Pty Ltd,C006,standard
+Marron Energy Pty Ltd,C007,standard
+Rynley Group,C008,standard
+Rynley Foods Pty Ltd,C009,standard
+Rynley Publishing Pty Ltd,C010,standard
+Rynley Energy Pty Ltd,C011,standard
+Rynley Textiles Pty Ltd,C012,standard
+Hesdane Group,C013,standard
+Hesdane Packaging Pty Ltd,C014,standard
+Hesdane Labs Pty Ltd,C015,standard
+Hesdane Systems Pty Ltd,C016,standard
+Hesdane Textiles Pty Ltd,C017,standard
+Rynthorn Group,C018,standard
+Rynthorn Systems Pty Ltd,C019,standard
+Rynthorn Labs Pty Ltd,C021,standard
+Rynthorn Materials Pty Ltd,C022,standard
+Bradane Group,C023,standard
+bradane group,C023,variant
+Bradane Logistics Pty Ltd,C025,standard
+Bradane Systems Pty Ltd,C026,standard
+Bradane Packaging Pty Ltd,C027,standard
+Lumvane Group,C028,standard
+Lumvane Packaging Pty Ltd,C029,standard
+Lumvane Packaging Pty Ltd ,C029,variant
+Lumvane Textiles Pty Ltd,C030,standard
+Solvik Group,C031,standard
+Solvik  Group,C031,variant
+Solvik Freight Pty Ltd,C032,standard
+Solvik Logistics Pty Ltd,C033,standard
+Hesron Group,C034,standard
+Hesron Systems Pty Ltd,C035,standard
+Hesron Logistics Pty Ltd,C036,standard
+Solwell Group,C037,standard
+Solwell Logistics Pty Ltd,C038,standard
+Solwell Logistics,C038,variant
+solwell logistics pty ltd,C038,variant
+Solwell Textiles Pty Ltd,C039,standard
+Solwell Systems Pty Ltd,C040,standard
+Dorvane Group,C041,standard
+Dorvane Systems Pty Ltd,C042,standard
+dorvane systems pty ltd,C042,variant
+Dorvane Textiles Pty Ltd,C043,standard
+Dorvane Foods Pty Ltd,C044,standard
+Marthorn Group,C045,standard
+Marthorn Packaging Pty Ltd,C046,standard
+Marthorn Packaging Pty. Ltd.,C046,variant
+Marthorn Energy Pty Ltd,C047,standard
+Marthorn Energy Pty. Ltd.,C047,variant
+Marthorn Machinery Pty Ltd,C049,standard
+Vendane Labs Pty Ltd,C050,standard
+Vendane Labs Pty. Ltd.,C050,variant
+Kaldane Logistics Pty Ltd,C051,standard
+KALDANE LOGISTICS PTY LTD,C051,variant
+Fenwell Materials Pty Ltd,C052,standard
+Fenwell  Materials Pty Ltd,C052,variant
+Paxron Energy Pty Ltd,C053,standard
+Hesley Freight Pty Ltd,C054,standard
+Torvik Machinery Pty Ltd,C055,standard
+Torron Labs Pty Ltd,C056,standard
+Venora Logistics Pty Ltd,C057,standard
+Normere Systems Pty Ltd,C058,standard
+Venwell Logistics Pty Ltd,C061,standard
+Venwell Logistics Pty. Ltd.,C061,variant
