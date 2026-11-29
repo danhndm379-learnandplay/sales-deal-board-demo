@@ -109,7 +109,12 @@ function columnAt_(table, headerText, tabName) {
 /** Read a supporting tab as objects with the named columns. */
 function readRecords_(ss, tabName, cfg, names) {
   const table = readTab_(ss, tabName, cfg);
-  const at = names.map(name => columnAt_(table, name, tabName));
+  const keys = table.header.map(headerKey_);
+  const at = names.map(name => {
+    const i = keys.indexOf(name);
+    if (i === -1) throw new Error("The tab '" + tabName + "' has no column for '" + name + "'.");
+    return i;
+  });
   return table.rows.map(r => {
     const record = {};
     names.forEach((name, n) => { record[name] = String(r.values[at[n]]); });
@@ -119,6 +124,10 @@ function readRecords_(ss, tabName, cfg, names) {
 
 /** Gather everything the engine needs. */
 function readBoardInput_(ss, cfg) {
+  const salespeople = readRecords_(ss, cfg.tabs.salespeople, cfg, ["salesperson_id", "salesperson_name"]);
+  // region tabs show owner names; the engine works with their IDs (an ID typed directly also works)
+  const idOfName = {};
+  salespeople.forEach(s => { idOfName["#" + s.salesperson_name] = s.salesperson_id; });
   const deals = [];
   cfg.regions.filter(r => r.active === "Yes").forEach(region => {
     const table = readTab_(ss, region.tab_name, cfg);
@@ -130,6 +139,7 @@ function readBoardInput_(ss, cfg) {
         const v = r.values[at[n]];
         if (c.type === "number") deal[c.field] = String(v).trim() === "" ? NaN : Number(v);
         else if (c.field === "account_name_typed" || c.type === "date_text") deal[c.field] = v;
+        else if (c.type === "person") deal[c.field] = idOfName["#" + String(v).trim()] || String(v).trim();
         else deal[c.field] = String(v).trim();
       });
       deal.account_name_typed = String(deal.account_name_typed);
@@ -145,7 +155,7 @@ function readBoardInput_(ss, cfg) {
     deals: deals,
     accounts: readRecords_(ss, cfg.tabs.accounts, cfg, ["company_id", "company_name", "account_type"]),
     nameMap: readRecords_(ss, cfg.tabs.name_map, cfg, ["typed_name", "company_id"]),
-    salespeople: readRecords_(ss, cfg.tabs.salespeople, cfg, ["salesperson_id", "salesperson_name"]),
+    salespeople: salespeople,
     notes: readNotes_(ss, cfg)
   };
 }

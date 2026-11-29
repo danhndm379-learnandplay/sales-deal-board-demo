@@ -17,7 +17,8 @@ const STARTER = {
     ["header_row", "2", "Row that holds the column headers on every data tab"],
     ["first_data_row", "3", "First row of data on every data tab"],
     ["banner_text", "Illustrative data - every name and number in this Sheet is made up", "Text of the banner"],
-    ["demo_today", "2026-11-24", "The fixed 'today' of the demo, so results do not change from day to day"]
+    ["demo_today", "2026-11-24", "The fixed 'today' of the demo, so results do not change from day to day"],
+    ["time_zone", "Australia/Melbourne", "Time zone used for the 'Last updated' time"]
   ],
 
   // [Tabs]: the name of each non-region tab
@@ -91,7 +92,7 @@ const STARTER = {
   columns: [
     ["deal_id", "Deal ID", "text"],
     ["region_id", "Region ID", "text"],
-    ["salesperson_id", "Owner ID", "text"],
+    ["salesperson_id", "Owner", "person"],
     ["account_name_typed", "Account (as typed)", "text"],
     ["product", "Product", "text"],
     ["deal_value", "Deal value", "number"],
@@ -161,6 +162,48 @@ const STARTER = {
     ["probability_out_of_range", "flag", "Probability that does not fit the status"],
     ["bad_value", "flag", "Deal value that is not a number of zero or more"],
     ["duplicate_deal_id", "flag", "Two different deals use the same deal ID"]
+  ],
+
+  // [Look]: colours (written as #RRGGBB), limits for the highlights, and which tabs share a colour
+  look: [
+    ["colour_front", "#263238", "Tab and heading colour: front tabs"],
+    ["tabs_front", "start_here,config", "The front tabs"],
+    ["colour_regions", "#00695C", "Tab and heading colour: region tabs"],
+    ["tabs_regions", "regions", "The region tabs"],
+    ["colour_deals", "#1A4E8A", "Tab and heading colour: deal lists"],
+    ["tabs_deals", "master,closed_won,pipeline_summary,renewals", "The deal lists"],
+    ["colour_performance", "#5E3A87", "Tab and heading colour: performance"],
+    ["tabs_performance", "sales_by_product,weekly_comparison,monthly_results,monthly_leaderboard,new_client_ranking,targets", "The performance tabs"],
+    ["colour_admin", "#8A5A2B", "Tab and heading colour: admin"],
+    ["tabs_admin", "products,delivery_tracker", "The admin tabs"],
+    ["colour_customers", "#3B6E22", "Tab and heading colour: customers"],
+    ["tabs_customers", "accounts,contacts,spend_history,account_view,hierarchy", "The customer tabs"],
+    ["colour_history", "#455A64", "Tab and heading colour: history"],
+    ["tabs_history", "last_week", "The history tabs"],
+    ["colour_routing", "#8E2457", "Tab and heading colour: lead routing"],
+    ["tabs_routing", "calling_codes,lead_routing", "The lead routing tabs"],
+    ["colour_support", "#757575", "Tab and heading colour: support"],
+    ["tabs_support", "salespeople,name_map,notes,issues,checks,answer_key", "The support tabs"],
+    ["heading_text_colour", "#FFFFFF", "Text on the coloured heading rows"],
+    ["banner_colour", "#6B6B6B", "Text of the Illustrative data banner"],
+    ["stripe_one", "#FFFFFF", "First row stripe"],
+    ["stripe_two", "#F4F6F8", "Second row stripe"],
+    ["good_fill", "#D5EDDA", "Background: good (won, high probability, pass)"],
+    ["good_text", "#155724", "Text: good"],
+    ["warn_fill", "#FFE8B3", "Background: needs a look"],
+    ["warn_text", "#6B4A00", "Text: needs a look"],
+    ["bad_fill", "#F8D0D0", "Background: problem"],
+    ["bad_text", "#8A1C1C", "Text: problem"],
+    ["info_fill", "#D6E8FA", "Background: open, or fixed by the engine"],
+    ["info_text", "#0D3C6E", "Text: open or fixed"],
+    ["new_fill", "#EADCF8", "Background: New account"],
+    ["new_text", "#4B1E78", "Text: New account"],
+    ["muted_fill", "#ECECEC", "Background: finished or low"],
+    ["muted_text", "#5F5F5F", "Text: finished or low"],
+    ["input_fill", "#FFF8DC", "Background: a column you type in"],
+    ["probability_high", "70", "A close probability of this or more is shown as good"],
+    ["probability_medium", "40", "From this up to the high limit is shown as needs a look"],
+    ["probability_choices", "0,10,20,30,40,50,60,70,80,90,100", "The choices in the probability drop-down list"]
   ],
 
   // Headers of the test leads tab (one lead per row, kept as JSON text)

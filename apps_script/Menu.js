@@ -10,6 +10,7 @@ function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu("Deal Board")
     .addItem("Refresh now", "refreshBoard")
+    .addItem("Apply colours and drop-downs", "applyLook")
     .addItem("Also update after rows are deleted (switch on once)", "turnOnRowUpdates")
     .addItem("Switch that off", "turnOffRowUpdates")
     .addSeparator()

@@ -22,7 +22,7 @@ const assert = require("assert");
 
 const ROOT = path.resolve(__dirname, "..");
 const SCRIPT_FILES = ["ConfigStarter.js", "Config.js", "SetupData.js", "Setup.js", "Menu.js",
-  "Engine.js", "Refresh.js", "Triggers.js"];
+  "Engine.js", "Refresh.js", "Triggers.js", "Format.js"];
 
 // ---------------------------------------------------------------------------
 // The pretend Google Sheet
@@ -91,7 +91,26 @@ class MockRange {
     }));
     return this;
   }
-  clearDataValidations() { return this; }
+  clearDataValidations() {
+    this.sheet.validations = this.sheet.validations.filter(v => !(v.range.c >= this.c && v.range.c < this.c + this.nc));
+    return this;
+  }
+  setDataValidation(rule) {
+    this.sheet.validations = this.sheet.validations.filter(v => !(v.range.r === this.r && v.range.c === this.c));
+    this.sheet.validations.push({ range: this, rule });
+    return this;
+  }
+  setHorizontalAlignment() { return this; }
+  setVerticalAlignment() { return this; }
+  setNote(note) { this.sheet.notes[`${this.r},${this.c}`] = note; return this; }
+  applyRowBanding() {
+    const sheet = this.sheet, range = this;
+    if (sheet.bandings.length) throw new Error("This range already has alternating colours.");
+    const band = { range, setFirstRowColor() { return this; }, setSecondRowColor() { return this; },
+      remove() { sheet.bandings.splice(sheet.bandings.indexOf(this), 1); } };
+    sheet.bandings.push(band);
+    return band;
+  }
   setFontWeight() { return this; }
   setFontColor() { return this; }
   setFontStyle() { return this; }
@@ -104,6 +123,7 @@ class MockSheet {
   constructor(name) {
     this.name = name; this.cells = new Map(); this.formats = new Map();
     this.sheetId = nextSheetId++; this.maxRows = 1000;
+    this.validations = []; this.bandings = []; this.rules = []; this.notes = {}; this.hidden = []; this.tabColor = null;
     this.frozenRows = 0; this.widths = {};
   }
   getName() { return this.name; }
@@ -143,6 +163,10 @@ class MockSheet {
   clear() { this.cells.clear(); this.formats.clear(); }
   setFrozenRows(n) { this.frozenRows = n; }
   setColumnWidth(c, w) { this.widths[c] = w; }
+  setTabColor(colour) { this.tabColor = colour; }
+  getBandings() { return this.bandings.slice(); }
+  setConditionalFormatRules(rules) { this.rules = rules; }
+  hideColumns(column) { if (!this.hidden.includes(column)) this.hidden.push(column); }
 }
 
 class MockSpreadsheet {
@@ -161,7 +185,8 @@ class MockSpreadsheet {
   moveActiveSheet(pos) { this.sheets.splice(this.sheets.indexOf(this.active), 1); this.sheets.splice(pos - 1, 0, this.active); }
   deleteSheet(sheet) { this.sheets.splice(this.sheets.indexOf(sheet), 1); }
   toast(message) { this.toasts.push(message); }
-  getSpreadsheetTimeZone() { return "Etc/UTC"; }
+  getSpreadsheetTimeZone() { return this.timeZone || "Etc/UTC"; }
+  setSpreadsheetTimeZone(zone) { this.timeZone = zone; }
   snapshot() {
     return JSON.stringify(this.sheets.map(s => [s.name, [...s.cells.entries()].sort(), [...s.formats.entries()].sort()]));
   }
@@ -198,7 +223,20 @@ function makeEnv(startSheets = ["Sheet1"], answers = []) {
   const triggers = [];
   const clock = { now: "2026-11-29 10:00" };
   const context = vm.createContext({
-    SpreadsheetApp: { getActiveSpreadsheet: () => ss, getUi: () => ui },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ss, getUi: () => ui,
+      BandingTheme: { LIGHT_GREY: "LIGHT_GREY" },
+      newDataValidation: () => { const rule = {}; return {
+        requireValueInList(list) { rule.list = list.map(String); return this; },
+        requireValueInRange(range) { rule.source = range; return this; },
+        setAllowInvalid(allow) { rule.allowInvalid = allow; return this; },
+        build() { return rule; } }; },
+      newConditionalFormatRule: () => { const rule = {}; return {
+        whenFormulaSatisfied(formula) { rule.formula = formula; return this; },
+        setBackground(colour) { rule.fill = colour; return this; },
+        setFontColor(colour) { rule.text = colour; return this; },
+        setBold() { rule.bold = true; return this; },
+        setRanges(ranges) { rule.ranges = ranges; return this; },
+        build() { return rule; } }; } },
     Utilities: { parseCsv, formatDate: () => clock.now },
     LockService: { getDocumentLock: () => ({
       tryLock: () => { if (lockState.busy || lockState.held) return false; lockState.held = true; lockState.taken++; return true; },
@@ -213,7 +251,8 @@ function makeEnv(startSheets = ["Sheet1"], answers = []) {
   });
   const code = SCRIPT_FILES.map(f => fs.readFileSync(path.join(ROOT, "apps_script", f), "utf8")).join("\n") +
     "\n;globalThis.API = { setupDemo, readConfig_, validateConfig_, assertConfigOk_, onOpen, STARTER, SETUP_DATA, SETUP_DATA_META, SAMPLE_LEADS, " +
-    "refreshBoard, onEdit, onRowsChanged, turnOnRowUpdates, turnOffRowUpdates, buildBoard_, realDay_, normaliseName_ };";
+    "refreshBoard, onEdit, onRowsChanged, turnOnRowUpdates, turnOffRowUpdates, buildBoard_, realDay_, normaliseName_, " +
+    "applyLook, headerKey_ };";
   vm.runInContext(code, context);
   return { ss, api: context.API, alerts, menus, logs, context, lockState, triggers, clock };
 }
@@ -227,6 +266,8 @@ function readCsv(name) {
 }
 const regions = readCsv("regions.csv").slice(1);
 const dealsCsv = readCsv("deals.csv");
+const PERSON_NAMES = Object.fromEntries(readCsv("salespeople.csv").slice(1).map(r => [r[0], r[1]]));
+const asHeadingKey = text => String(text).trim().toLowerCase().replace(/\s+/g, "_");
 const dealHeader = dealsCsv[0], dealRows = dealsCsv.slice(1);
 // typed out here on purpose, so the test does not trust the script's own list
 const EXPECTED_ORDER = ["Start Here", "Config", "Products", "Sales by Product", "Weekly Comparison",
@@ -292,7 +333,7 @@ test("region tabs hold every deal exactly once, with the right types", () => {
     rows.forEach((row, i) => {
       seenIds.add(row[0]);
       dealHeader.forEach((field, c) => {
-        const want = expected[i][c], got = row[c];
+        const want = field === "salesperson_id" ? (PERSON_NAMES[expected[i][c]] || "") : expected[i][c], got = row[c];
         if (field === "deal_value" || field === "close_probability") {
           assert.strictEqual(typeof got, "number", `${row[0]} ${field} must be a number`);
           assert.strictEqual(got, Number(want));
@@ -331,7 +372,7 @@ test("supporting tabs match their CSV files cell by cell", () => {
     .forEach(([tab, file]) => {
       const csv = readCsv(file);
       const sheet = ss.getSheetByName(tab);
-      assert.deepStrictEqual([...Array(csv[0].length).keys()].map(c => sheet.get(2, c + 1)), csv[0], tab + " header");
+      assert.deepStrictEqual([...Array(csv[0].length).keys()].map(c => asHeadingKey(sheet.get(2, c + 1))), csv[0], tab + " header");
       const rows = dataRows(sheet);
       assert.strictEqual(rows.length, csv.length - 1, tab + " rows");
       rows.forEach((row, i) => assert.deepStrictEqual(row.map(String), csv[i + 1], tab + " row " + (i + 1)));
@@ -352,7 +393,7 @@ test("new data tabs match their files cell by cell, with the right types", () =>
     .forEach(([tab, file, numberNames]) => {
       const csv = readCsv(file);
       const sheet = ss.getSheetByName(tab);
-      assert.deepStrictEqual(csv[0].map((_, c) => sheet.get(2, c + 1)), csv[0], tab + " header");
+      assert.deepStrictEqual(csv[0].map((_, c) => asHeadingKey(sheet.get(2, c + 1))), csv[0], tab + " header");
       const rows = dataRows(sheet);
       assert.ok(csv.length > 1, file + " must not be empty");
       assert.strictEqual(rows.length, csv.length - 1, tab + " row count");
@@ -374,7 +415,8 @@ test("Last Week holds every one of last week's deals, with the region tab header
   assert.strictEqual(rows.length, csv.length - 1);
   rows.forEach((row, i) => csv[0].forEach((field, c) => {
     const isNumber = field === "deal_value" || field === "close_probability";
-    assert.strictEqual(row[c], isNumber ? Number(csv[i + 1][c]) : csv[i + 1][c], `row ${i + 1} ${field}`);
+    const text = field === "salesperson_id" ? (PERSON_NAMES[csv[i + 1][c]] || "") : csv[i + 1][c];
+    assert.strictEqual(row[c], isNumber ? Number(csv[i + 1][c]) : text, `row ${i + 1} ${field}`);
   }));
 });
 
@@ -532,7 +574,7 @@ test("SetupData.js matches the CSV files (row counts and fingerprints)", () => {
 });
 
 test("no region or tab name is written inside the engine code", () => {
-  ["Setup.js", "Config.js", "Menu.js", "Engine.js", "Refresh.js", "Triggers.js"].forEach(file => {
+  ["Setup.js", "Config.js", "Menu.js", "Engine.js", "Refresh.js", "Triggers.js", "Format.js"].forEach(file => {
     const code = fs.readFileSync(path.join(ROOT, "apps_script", file), "utf8");
     regions.forEach(r => assert.ok(code.indexOf(r[1]) === -1, `${file} must not contain the region name ${r[1]}`));
     ["All Deals", "Name Map", "Answer Key", "Delivery Tracker", "Lead Routing", "Calling Codes",
@@ -546,7 +588,7 @@ test("the Deal Board menu offers refresh, the row switch and setup", () => {
   assert.strictEqual(menus.length, 1);
   assert.strictEqual(menus[0].name, "Deal Board");
   assert.strictEqual(JSON.stringify(menus[0].items.map(item => item[1])),
-    JSON.stringify(["refreshBoard", "turnOnRowUpdates", "turnOffRowUpdates", "setupDemo"]));
+    JSON.stringify(["refreshBoard", "applyLook", "turnOnRowUpdates", "turnOffRowUpdates", "setupDemo"]));
   assert.ok(menus[0].added);
 });
 

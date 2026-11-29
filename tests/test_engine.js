@@ -224,9 +224,9 @@ test("mistakes made while editing are each flagged", () => {
   const deal = cleanOpenDeal(), region = regionNames[deal.region_id];
   const types = () => issues(env).filter(i => i["Deal ID"] === deal.deal_id).map(i => i["Problem type"]).sort();
   const at = () => findDeal(env, region, deal.deal_id)._row;
-  typeInto(env, region, at(), "Owner ID", "S99");
+  typeInto(env, region, at(), "Owner", "Somebody Else");
   assert.deepStrictEqual(types(), ["unknown_owner"]);
-  typeInto(env, region, at(), "Owner ID", deal.salesperson_id);
+  typeInto(env, region, at(), "Owner", people[deal.salesperson_id]);
   typeInto(env, region, at(), "Status", "Maybe");
   assert.deepStrictEqual(types(), ["unknown_status"]);
   typeInto(env, region, at(), "Status", "Open");
@@ -339,6 +339,94 @@ test("a new region is added with settings only, no code change", () => {
   env.api.onEdit({ source: env.ss, range: config.getRange(at, 1, 1, 3) });
   assert.strictEqual(master(env).length, count + 1);
   assert.strictEqual(master(env).filter(r => r["Deal ID"] === "D9100")[0]["Region"], "Gullhaven");
+});
+
+/** How many filled cells of each drop-down column hold a value that is not on the list. */
+function notOnList(env, sheet) {
+  const header = headerOf(sheet), counts = {};
+  sheet.validations.forEach(({ range, rule }) => {
+    let list = rule.list;
+    if (!list) {
+      list = [];
+      for (let r = 0; r < rule.source.nr; r++) {
+        const v = rule.source.sheet.get(rule.source.r + r, rule.source.c);
+        if (v !== "") list.push(String(v));
+      }
+    }
+    const allowed = new Set(list);
+    let bad = 0;
+    for (let r = range.r; r <= sheet.getLastRow(); r++) {
+      const v = sheet.get(r, range.c);
+      if (v !== "" && !allowed.has(String(v))) bad++;
+    }
+    counts[header[range.c - 1]] = bad;
+  });
+  return counts;
+}
+
+test("each region tab has five drop-down lists, and only the planted name variants are flagged", () => {
+  const env = board();
+  const total = {};
+  Object.values(regionNames).forEach(name => {
+    const sheet = env.tab(name);
+    assert.strictEqual(sheet.validations.length, 5, name);
+    assert.ok(sheet.validations.every(v => v.rule.allowInvalid === true), "drop-downs must warn, never block");
+    Object.entries(notOnList(env, sheet)).forEach(([heading, n]) => { total[heading] = (total[heading] || 0) + n; });
+  });
+  const variants = planted.filter(k => k.problem_type === "typed_name_variant").length;
+  assert.deepStrictEqual(total, { "Owner": 0, "Account (as typed)": variants, "Product": 0, "Status": 0,
+    "Close probability (%)": 0 });
+});
+
+test("highlight rules point at the right columns", () => {
+  const env = board();
+  const letter = (sheet, heading) => String.fromCharCode(64 + columnNumber(sheet, heading));
+  const region = env.tab(Object.values(regionNames)[0]);
+  [region, env.tab("All Deals")].forEach(sheet => {
+    const status = letter(sheet, "Status"), probability = letter(sheet, "Close probability (%)");
+    const formulas = sheet.rules.map(r => r.formula);
+    assert.ok(formulas.includes(`=$${status}3="Won"`), sheet.name + " won rule");
+    assert.ok(formulas.includes(`=AND(ISNUMBER($${probability}3),$${probability}3>=70)`), sheet.name + " high rule");
+    sheet.rules.forEach(rule => {
+      const used = /\$([A-Z]+)3/.exec(rule.formula)[1];
+      assert.strictEqual(String.fromCharCode(64 + rule.ranges[0].c), used, sheet.name + " " + rule.formula);
+    });
+  });
+  assert.ok(region.rules[0].formula.includes("INDIRECT(\"'Issues'!$A$3:$A\")"), "problem deals are looked up on Issues");
+  const checksSheet = env.tab("Checks");
+  assert.ok(checksSheet.rules.some(r => r.formula === '=$D3="FAIL"'));
+  assert.ok(env.tab("Delivery Tracker").rules.some(r => r.formula.includes('<"2026-11-24"')), "overdue deliveries");
+});
+
+test("every tab gets a colour, and applying the look again does not pile up rules", () => {
+  const env = board();
+  assert.deepStrictEqual(env.ss.getSheets().filter(s => !s.tabColor).map(s => s.name), []);
+  const shape = () => JSON.stringify(env.ss.getSheets().map(s => [s.name, s.tabColor, s.rules.length,
+    s.bandings.length, s.validations.length, s.hidden]));
+  const before = shape();
+  env.api.applyLook();
+  assert.strictEqual(shape(), before);
+  assert.strictEqual(env.tab("All Deals").bandings.length, 1);
+  assert.strictEqual(env.ss.timeZone, "Australia/Melbourne");
+});
+
+test("the list stays formatted after an edit rebuilds it", () => {
+  const env = board();
+  const rules = env.tab("All Deals").rules.length;
+  const deal = cleanOpenDeal(), region = regionNames[deal.region_id];
+  typeInto(env, region, findDeal(env, region, deal.deal_id)._row, "Close probability (%)",
+    deal.close_probability === "90" ? 10 : 90);
+  assert.strictEqual(env.tab("All Deals").rules.length, rules);
+  assert.strictEqual(env.tab(region).validations.length, 5);
+});
+
+test("a wrong colour or an unknown tab in the Look settings is caught", () => {
+  const env = board();
+  const copy = () => JSON.parse(JSON.stringify(env.api.readConfig_(env.ss)));
+  let cfg = copy(); cfg.look.good_fill = "green";
+  assert.ok(/good_fill/.test(env.api.validateConfig_(cfg, env.ss).join(" ")));
+  cfg = copy(); cfg.look.tabs_deals = "master,nothing_here";
+  assert.ok(/nothing_here/.test(env.api.validateConfig_(cfg, env.ss).join(" ")));
 });
 
 test("real calendar days and plain names are judged correctly", () => {

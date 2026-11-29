@@ -14,7 +14,10 @@ const CONFIG_TAB_NAME = "Config";   // the one tab name the code must know
 
 // The fixed names the engine relies on. These are the "contract" between the code
 // and the Config tab: you can change the TEXT next to them, not the names themselves.
-const REQUIRED_LAYOUT = ["banner_row", "header_row", "first_data_row", "banner_text", "demo_today"];
+const REQUIRED_LAYOUT = ["banner_row", "header_row", "first_data_row", "banner_text", "demo_today", "time_zone"];
+const REQUIRED_LOOK_COLOURS = ["heading_text_colour", "banner_colour", "stripe_one", "stripe_two", "good_fill",
+  "good_text", "warn_fill", "warn_text", "bad_fill", "bad_text", "info_fill", "info_text", "new_fill", "new_text",
+  "muted_fill", "muted_text", "input_fill"];
 const REQUIRED_TAB_ROLES = ["master", "accounts", "name_map", "salespeople", "notes", "issues", "answer_key", "checks",
   "start_here", "products", "targets", "delivery_tracker", "pipeline_summary", "closed_won", "renewals",
   "monthly_results", "monthly_leaderboard", "new_client_ranking", "sales_by_product", "contacts",
@@ -89,6 +92,7 @@ function readConfig_(ss) {
     masterColumns: sectionObjects_(readSection_(values, "Master columns")),
     rules: sectionMap_(readSection_(values, "Rules"), "setting", "value"),
     sort: sectionObjects_(readSection_(values, "Sorting")),
+    look: sectionMap_(readSection_(values, "Look"), "setting", "value"),
     problems: sectionObjects_(readSection_(values, "Problem handling"))
   };
 }
@@ -157,7 +161,7 @@ function validateConfig_(cfg, ss) {
   if (headers.some(h => !h)) bad("Deal columns: every field needs header text.");
   if (new Set(headers).size !== headers.length) bad("Deal columns: two columns have the same header text.");
   cfg.columns.forEach(c => {
-    if (["text", "number", "date_text"].indexOf(c.type) === -1) bad("Deal columns: type of '" + c.field + "' must be text, number or date_text.");
+    if (["text", "number", "date_text", "person"].indexOf(c.type) === -1) bad("Deal columns: type of '" + c.field + "' must be text, number, date_text or person.");
   });
 
   // [Master columns]
@@ -197,6 +201,22 @@ function validateConfig_(cfg, ss) {
   cfg.problems.forEach(p => {
     if (ALLOWED_ACTIONS.indexOf(p.action) === -1) bad("Problem handling: action for '" + p.problem_type + "' must be remove, fix or flag.");
   });
+
+  // [Look]
+  const look = cfg.look || {};
+  TAB_GROUPS.map(g => "colour_" + g).concat(REQUIRED_LOOK_COLOURS).forEach(key => {
+    if (!/^#[0-9A-Fa-f]{6}$/.test(look[key] || "")) bad("Look: '" + key + "' must be a colour written like #1A4E8A.");
+  });
+  TAB_GROUPS.forEach(group => {
+    String(look["tabs_" + group] || "").split(",").map(s => s.trim()).filter(Boolean).forEach(role => {
+      if (role !== "regions" && role !== "config" && !cfg.tabs[role]) bad("Look: tabs_" + group + " names '" + role + "', which is not a tab role.");
+    });
+  });
+  if (!isWholeNumber_(look.probability_high || "") || !isWholeNumber_(look.probability_medium || "")
+      || Number(look.probability_medium) > Number(look.probability_high)) {
+    bad("Look: probability_medium and probability_high must be whole numbers, medium not above high.");
+  }
+  if (!/^\d+(\s*,\s*\d+)*$/.test(look.probability_choices || "")) bad("Look: probability_choices must be numbers separated by commas.");
 
   // tabs that must exist in the Sheet
   if (ss) {

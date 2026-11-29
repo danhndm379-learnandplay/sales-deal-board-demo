@@ -20,7 +20,8 @@ const SECTION_NOTES = {
   "Master columns": "The columns of the master list tab, in order",
   "Rules": "The words and numbers used to judge a deal",
   "Sorting": "How the master list is ordered (1 = first)",
-  "Problem handling": "What to do with each problem: remove, fix or flag"
+  "Problem handling": "What to do with each problem: remove, fix or flag",
+  "Look": "Colours, highlight limits, drop-down choices, and which tabs share a colour. After a change use Deal Board > Apply colours and drop-downs"
 };
 
 /**
@@ -65,7 +66,10 @@ function setupDemo() {
   if (problems.length > 0) throw new Error("The new Config tab has problems:\n- " + problems.join("\n- "));
 
   // build the combined list straight away, so the Sheet is complete after one run
+  const cfg = readConfig_(ss);
+  ss.setSpreadsheetTimeZone(cfg.layout.time_zone);
   const boardMessage = refreshBoard_(ss);
+  applyLook_(ss, cfg);
 
   ss.setActiveSheet(ss.getSheetByName(CONFIG_TAB_NAME));
   const message = "Setup complete: " + plan.length + " tabs, " + regionTotal + " deals in " +
@@ -137,8 +141,13 @@ function buildTabPlan_(tables, L) {
 
   // deal tabs (the regions and the saved copy of last week) share columns and types
   const dealOptions = { textColumns: textCols.map(i => i + 1), numberColumns: numberCols.map(i => i + 1) };
+  // people read names, not codes: "person" columns show the salesperson's name
+  const personCols = STARTER.columns.map((c, i) => c[2] === "person" ? i : -1).filter(i => i >= 0);
+  const nameOf = {};
+  tables.salespeople.rows.forEach(r => { nameOf[r[0]] = r[1]; });
   const dealTab = (name, deals) => {
-    const rows = toNumbers_(deals, numberCols);
+    const rows = toNumbers_(deals, numberCols)
+      .map(r => r.map((v, i) => personCols.indexOf(i) !== -1 && nameOf[v] ? nameOf[v] : v));
     return {
       name: name, rowCount: rows.length,
       write: sheet => writeDataTab_(sheet, L, dealHeaders, rows, dealOptions)
@@ -175,7 +184,7 @@ function buildTabPlan_(tables, L) {
     const rows = toNumbers_(table.rows, numberAt);
     plan.push({
       name: tabName(role), rowCount: rows.length,
-      write: sheet => writeDataTab_(sheet, L, table.header, rows,
+      write: sheet => writeDataTab_(sheet, L, table.header.map(niceHeading_), rows,
         { textColumns: textAt.map(i => i + 1), numberColumns: numberAt.map(i => i + 1) })
     });
   });
@@ -204,6 +213,15 @@ function buildTabPlan_(tables, L) {
   });
 
   return orderPlan_(plan, tables.regions.rows.map(r => r[1]), tabName);
+}
+
+/**
+ * A data file's column name as a heading people can read: "company_id" becomes "Company ID".
+ * Why: the engine can still find the column, because it ignores capitals and spaces.
+ */
+function niceHeading_(name) {
+  const words = String(name).replace(/_/g, " ").replace(/\bid\b/g, "ID");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /**
@@ -327,7 +345,8 @@ function configTabRows_(tables) {
     ["Master columns", ["field", "header"], STARTER.masterColumns],
     ["Rules", ["setting", "value", "meaning"], STARTER.rules],
     ["Sorting", ["order", "field", "direction"], STARTER.sort],
-    ["Problem handling", ["problem_type", "action", "message"], STARTER.problems]
+    ["Problem handling", ["problem_type", "action", "message"], STARTER.problems],
+    ["Look", ["setting", "value", "meaning"], STARTER.look]
   ];
   const pad = row => row.concat(new Array(3 - row.length).fill(""));
   const rows = [];

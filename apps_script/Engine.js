@@ -81,7 +81,7 @@ function dealProblems_(deal, account, ownerName, rules, today) {
   else if (deal.account_name_typed !== account.company_name) add("typed_name_variant", "Typed as '" + deal.account_name_typed + "'");
 
   if (!deal.salesperson_id) add("missing_owner", "The owner is blank");
-  else if (!ownerName) add("unknown_owner", "No salesperson has the ID '" + deal.salesperson_id + "'");
+  else if (!ownerName) add("unknown_owner", "No salesperson is called '" + deal.salesperson_id + "'");
 
   if (!isFinite(deal.deal_value) || deal.deal_value < 0) add("bad_value", "The deal value is not a number of zero or more");
 
