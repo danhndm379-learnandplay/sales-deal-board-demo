@@ -3,6 +3,7 @@
  *
  * What this file does: reads every active region tab and the supporting tabs, asks
  * Engine.js to build the board, then rewrites the master list, Issues and Checks tabs.
+ * It also keeps the region tab formulas in place (see Formulas.js).
  * Why: it rebuilds from the source tabs every time, so nothing can be counted twice
  * and a mistake fixes itself on the next update.
  */
@@ -36,12 +37,13 @@ function refreshBoard() {
  * Update the master list, Issues and Checks. Returns a short message.
  * If anything goes wrong, the last good list stays and the banner says it was not updated.
  * Why: a reader must never mistake an out-of-date list for a current one.
+ * startedAt = when the work began, so the banner can say how long the update took.
  */
-function refreshBoard_(ss) {
+function refreshBoard_(ss, startedAt) {
+  const started = startedAt || Date.now();
   try {
     const cfg = assertConfigOk_(ss);
     const input = readBoardInput_(ss, cfg);
-    writeRegionTotals_(input);
     const board = buildBoard_(input);
     const checks = runBoardChecks_(board, cfg.sort, readAnswerKey_(ss, cfg));
 
@@ -50,7 +52,9 @@ function refreshBoard_(ss) {
       [safeText_(i.deal_id), i.region_name, i.type, safeText_(i.found), i.action, i.message]));
     writeBody_(ss.getSheetByName(cfg.tabs.checks), cfg, 4, checks);
 
-    setMasterBanner_(ss, cfg, "Last updated " + timeStamp_(ss));
+    SpreadsheetApp.flush();   // send the waiting changes first, so the time includes them
+    const seconds = ((Date.now() - started) / 1000).toFixed(1);
+    setMasterBanner_(ss, cfg, "Last updated " + timeStamp_(ss) + " (update took " + seconds + " s)");
     return "Updated: " + board.rows.length + " deals, " + board.removedCount + " repeats left out, " +
       checks.filter(c => c[3] === "PASS").length + " of " + checks.length + " checks passed.";
   } catch (error) {
@@ -129,15 +133,22 @@ function readBoardInput_(ss, cfg) {
   // region tabs show owner names; the engine works with their IDs (an ID typed directly also works)
   const idOfName = {};
   salespeople.forEach(s => { idOfName["#" + s.salesperson_name] = s.salesperson_id; });
-  const deals = [], totals = [];
+  const deals = [];
   const amountFields = ruleList_(cfg.rules.amount_fields);
   cfg.regions.filter(r => r.active === "Yes").forEach(region => {
-    const table = readTab_(ss, region.tab_name, cfg);
+    let table = readTab_(ss, region.tab_name, cfg);
+    // if a formula was missing or typed over, put it back and read the tab again
+    const restored = [ensureDealValueFormulas_(table, cfg, region.tab_name),
+      ensureRegionTotals_(table, cfg, region.tab_name)];
+    if (restored.indexOf(true) !== -1) {
+      SpreadsheetApp.flush();
+      table = readTab_(ss, region.tab_name, cfg);
+    }
     const at = cfg.columns.map(c => columnAt_(table, c.header, region.tab_name));
     const sheetId = table.sheet.getSheetId();
-    const totalColumn = at[cfg.columns.map(c => c.field).indexOf("deal_value")] + 1;
+    const valueAt = at[cfg.columns.map(c => c.field).indexOf("deal_value")];
     table.rows.forEach(r => {
-      const deal = { region_name: region.tab_name, sheet_id: sheetId, row: r.row };
+      const deal = { region_name: region.tab_name, sheet_id: sheetId, row: r.row, shown_value: r.values[valueAt] };
       cfg.columns.forEach((c, n) => {
         const v = r.values[at[n]];
         // an empty amount means nothing was charged; any other empty number is missing
@@ -151,8 +162,6 @@ function readBoardInput_(ss, cfg) {
       deal.account_name_typed = String(deal.account_name_typed);
       if (deal.deal_id !== "" || deal.account_name_typed.trim() !== "") {
         deals.push(deal);
-        totals.push({ sheet: table.sheet, row: r.row, column: totalColumn, shown: r.values[totalColumn - 1],
-          total: dealTotal_(deal, cfg.rules) });
       }
     });
   });
@@ -163,24 +172,11 @@ function readBoardInput_(ss, cfg) {
     problems: cfg.problems,
     today: cfg.layout.demo_today,
     deals: deals,
-    totals: totals,
     accounts: readRecords_(ss, cfg.tabs.accounts, cfg, ["company_id", "company_name", "account_type"]),
     nameMap: readRecords_(ss, cfg.tabs.name_map, cfg, ["typed_name", "company_id"]),
     salespeople: salespeople,
     notes: readNotes_(ss, cfg)
   };
-}
-
-/**
- * Write each deal's calculated value back onto its region tab, only where it changed.
- * Why: the person typing amounts sees the total at once.
- */
-function writeRegionTotals_(input) {
-  input.totals.forEach(t => {
-    const wanted = isFinite(t.total) ? t.total : "";
-    const same = wanted === "" ? t.shown === "" : (t.shown !== "" && Number(t.shown) === wanted);
-    if (!same) t.sheet.getRange(t.row, t.column).setValue(wanted);
-  });
 }
 
 /** The saved notes: { "#D0001": "text" }. The Notes tab columns are Deal ID, Note, Last updated. */

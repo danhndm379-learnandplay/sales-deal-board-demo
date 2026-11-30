@@ -87,6 +87,15 @@ function dealTotal_(deal, rules) {
   return total;
 }
 
+/**
+ * True when the value a region tab shows agrees with the script's own sum.
+ * A blank cell means no amounts, and a bad amount must show the warning text.
+ */
+function sameValue_(shown, total, errorText) {
+  if (!isFinite(total)) return shown === errorText;
+  return shown === "" ? total === 0 : Number(shown) === total;
+}
+
 /** What is wrong between each add-on's choice and its amount, if anything. */
 function addonMismatches_(deal, rules) {
   return ruleList_(rules.addon_pairs).map(pair => {
@@ -190,7 +199,9 @@ function buildBoard_(input) {
     .sort((a, b) => compareValues_(a.deal_id, b.deal_id)
     || compareValues_(a.region_id, b.region_id) || a.row - b.row);
 
-  const board = { rows: [], issues: [], readCount: deals.length, readValue: 0, removedCount: 0, removedValue: 0 };
+  const board = { rows: [], issues: [], readCount: deals.length, readValue: 0, removedCount: 0, removedValue: 0,
+    wrongValues: input.deals.filter(d => d.shown_value !== undefined
+      && !sameValue_(d.shown_value, dealTotal_(d, rules), rules.amount_error_text)).length };
   const seenContent = {}, seenIds = {};
 
   deals.forEach(deal => {
@@ -254,6 +265,8 @@ function runBoardChecks_(board, sortRules, answerKey) {
   add("Every region deal is in the master list or logged as removed", board.readCount, board.rows.length + board.removedCount);
   add("Master total value = region total minus removed repeats", board.readValue - board.removedValue,
     board.rows.reduce((sum, r) => sum + (isFinite(r.deal_value) ? r.deal_value : 0), 0));
+  add("Deal values on the region tabs agree with the script's own sums", board.readCount,
+    board.readCount - board.wrongValues);
   add("Repeated deals left in the master list", 0, countRepeats(board.rows.map(r =>
     [r.region_id, r.salesperson_id, r.account_id || r.account_name, r.product, r.package_tier, r.deal_value,
       r.created_date, r.expected_close_date].join("|"))));

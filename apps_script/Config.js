@@ -14,7 +14,8 @@ const CONFIG_TAB_NAME = "Config";   // the one tab name the code must know
 
 // The fixed names the engine relies on. These are the "contract" between the code
 // and the Config tab: you can change the TEXT next to them, not the names themselves.
-const REQUIRED_LAYOUT = ["banner_row", "header_row", "first_data_row", "banner_text", "demo_today", "time_zone"];
+const REQUIRED_LAYOUT = ["banner_row", "header_row", "first_data_row", "banner_text", "demo_today", "time_zone",
+  "formula_spare_rows", "totals_column"];
 const REQUIRED_LOOK_COLOURS = ["heading_text_colour", "banner_colour", "stripe_one", "stripe_two", "good_fill",
   "good_text", "warn_fill", "warn_text", "bad_fill", "bad_text", "info_fill", "info_text", "new_fill", "new_text",
   "muted_fill", "muted_text", "input_fill"];
@@ -29,7 +30,7 @@ const REQUIRED_DEAL_FIELDS = ["deal_id", "region_id", "salesperson_id", "account
 const REQUIRED_RULES = ["status_won", "status_lost", "status_open", "probability_won", "probability_lost",
   "open_probability_min", "open_probability_max", "tag_new", "tag_existing", "unassigned_label", "duplicate_fields",
   "name_ending_to_ignore", "amount_fields", "addon_pairs", "addon_none", "billing_none", "billing_invoiced",
-  "billing_paid", "billing_overdue"];
+  "billing_paid", "billing_overdue", "likely_probability", "amount_error_text"];
 const REQUIRED_PROBLEM_TYPES = ["repeated_deal", "typed_name_variant", "missing_owner", "close_before_created",
   "impossible_date", "won_but_probability_not_100", "open_past_expected_close",
   "unknown_name", "unknown_owner", "unknown_status", "probability_out_of_range", "bad_value", "duplicate_deal_id",
@@ -123,13 +124,16 @@ function validateConfig_(cfg, ss) {
   REQUIRED_LAYOUT.forEach(key => {
     if (!cfg.layout[key]) bad("Layout: '" + key + "' is missing or blank.");
   });
-  ["banner_row", "header_row", "first_data_row"].forEach(key => {
+  ["banner_row", "header_row", "first_data_row", "formula_spare_rows", "totals_column"].forEach(key => {
     if (cfg.layout[key] && !isWholeNumber_(cfg.layout[key])) bad("Layout: '" + key + "' must be a whole number.");
   });
   if (isWholeNumber_(cfg.layout.banner_row) && isWholeNumber_(cfg.layout.header_row)
       && isWholeNumber_(cfg.layout.first_data_row)) {
     const b = Number(cfg.layout.banner_row), h = Number(cfg.layout.header_row), f = Number(cfg.layout.first_data_row);
     if (!(b >= 1 && b < h && h < f)) bad("Layout: banner_row must be above header_row, and header_row above first_data_row.");
+  }
+  if (isWholeNumber_(cfg.layout.totals_column) && Number(cfg.layout.totals_column) < 2) {
+    bad("Layout: totals_column must be 2 or more, so the totals line does not cover the banner.");
   }
   if (cfg.layout.demo_today && !/^\d{4}-\d{2}-\d{2}$/.test(cfg.layout.demo_today)) {
     bad("Layout: demo_today must look like 2026-11-24.");
@@ -181,7 +185,8 @@ function validateConfig_(cfg, ss) {
   REQUIRED_RULES.forEach(key => {
     if (cfg.rules[key] === undefined || cfg.rules[key] === "") bad("Rules: '" + key + "' is missing or blank.");
   });
-  ["probability_won", "probability_lost", "open_probability_min", "open_probability_max"].forEach(key => {
+  ["probability_won", "probability_lost", "open_probability_min", "open_probability_max",
+    "likely_probability"].forEach(key => {
     if (cfg.rules[key] && !isWholeNumber_(cfg.rules[key])) bad("Rules: '" + key + "' must be a whole number.");
   });
   if (Number(cfg.rules.open_probability_min) > Number(cfg.rules.open_probability_max)) {

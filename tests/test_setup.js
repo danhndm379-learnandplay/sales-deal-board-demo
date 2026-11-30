@@ -9,7 +9,8 @@
  * like a date or a number into a real date or number (unless the cell is plain text),
  * and it refuses setValues with the wrong size. It also copies range sorting, formula
  * links, the leading apostrophe that keeps text as text, locks and triggers, for
- * tests/test_engine.js, which reuses this pretend Sheet.
+ * tests/test_engine.js, which reuses this pretend Sheet. The demo's cell formulas are
+ * worked out by tests/mock_formulas.js.
  *
  * Run:  node tests/test_setup.js      (uses only Node's built-in modules)
  */
@@ -19,10 +20,11 @@ const path = require("path");
 const vm = require("vm");
 const crypto = require("crypto");
 const assert = require("assert");
+const { evaluate } = require("./mock_formulas.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const SCRIPT_FILES = ["ConfigStarter.js", "Config.js", "SetupData.js", "Setup.js", "Menu.js",
-  "Engine.js", "Refresh.js", "Triggers.js", "Format.js"];
+  "Engine.js", "Refresh.js", "Triggers.js", "Format.js", "Formulas.js"];
 
 // ---------------------------------------------------------------------------
 // The pretend Google Sheet
@@ -56,6 +58,21 @@ class MockRange {
   getNumColumns() { return this.nc; }
   getSheet() { return this.sheet; }
   setValue(v) { this.sheet.set(this.r, this.c, v); return this; }
+  setFormula(formula) { this.sheet.setFormulaAt(this.r, this.c, formula); return this; }
+  setFormulas(formulas) {
+    if (formulas.length !== this.nr || formulas.some(row => row.length !== this.nc)) {
+      throw new Error("The number of rows or columns in the formulas does not match the range.");
+    }
+    formulas.forEach((row, i) => row.forEach((f, j) => this.sheet.setFormulaAt(this.r + i, this.c + j, f)));
+    this.sheet.formulaWrites += 1;
+    return this;
+  }
+  getFormulas() {
+    return [...Array(this.nr).keys()].map(i => [...Array(this.nc).keys()].map(j => {
+      const v = this.sheet.cells.get(`${this.r + i},${this.c + j}`);
+      return v && v.formula !== undefined ? v.formula : "";
+    }));
+  }
   clearContent() {
     for (const key of [...this.sheet.cells.keys()]) {
       const [r, c] = key.split(",").map(Number);
@@ -74,9 +91,16 @@ class MockRange {
       }
       rows.push(cells);
     }
+    // work the results out before anything moves
+    const results = new Map(rows.map((cells, i) => [cells, cells.map(([v], j) => {
+      if (!v || v.formula === undefined) return v;
+      const out = this.sheet.get(this.r + i, this.c + j);
+      return out === "" ? undefined : out;
+    })]));
+    const startRow = new Map(rows.map((cells, i) => [cells, this.r + i]));
     rows.sort((a, b) => {
       for (const s of specs) {
-        const x = a[s.column - this.c][0], y = b[s.column - this.c][0];
+        const x = results.get(a)[s.column - this.c], y = results.get(b)[s.column - this.c];
         if (x === y) continue;
         if (x === undefined) return 1;
         if (y === undefined) return -1;
@@ -84,8 +108,14 @@ class MockRange {
       }
       return 0;
     });
-    rows.forEach((cells, i) => cells.forEach(([value, format], j) => {
+    rows.forEach((cells, i) => cells.forEach(([stored, format], j) => {
       const key = `${this.r + i},${this.c + j}`;
+      let value = stored;
+      if (value && value.formula !== undefined) {
+        const from = String(startRow.get(cells));
+        value = { formula: value.formula.replace(/(?<![$A-Z])([A-Z]{1,2})(\d+)(?![\d(])/g,
+          (all, letters, row) => (row === from ? letters + (this.r + i) : all)) };
+      }
       if (value === undefined) this.sheet.cells.delete(key); else this.sheet.cells.set(key, value);
       if (format === undefined) this.sheet.formats.delete(key); else this.sheet.formats.set(key, format);
     }));
@@ -124,7 +154,7 @@ class MockSheet {
     this.name = name; this.cells = new Map(); this.formats = new Map();
     this.sheetId = nextSheetId++; this.maxRows = 1000;
     this.validations = []; this.bandings = []; this.rules = []; this.notes = {}; this.hidden = []; this.tabColor = null;
-    this.frozenRows = 0; this.widths = {};
+    this.frozenRows = 0; this.widths = {}; this.formulaWrites = 0;
   }
   getName() { return this.name; }
   getSheetId() { return this.sheetId; }
@@ -132,7 +162,18 @@ class MockSheet {
   insertRowsAfter(after, n) { this.maxRows += n; }
   getMaxColumns() { return this.maxColumns || 26; }
   insertColumnsAfter(after, n) { this.maxColumns = this.getMaxColumns() + n; }
-  get(r, c) { const v = this.cells.get(`${r},${c}`); return v === undefined ? "" : v; }
+  get(r, c) {
+    const v = this.cells.get(`${r},${c}`);
+    if (v === undefined) return "";
+    return v.formula !== undefined ? evaluate(this, v.formula) : v;
+  }
+  setFormulaAt(r, c, formula) {
+    if (typeof formula !== "string" || !formula.startsWith("=")) throw new Error("not a formula: " + formula);
+    if (this.formats.get(`${r},${c}`) === "@") throw new Error("a plain text cell would not work out a formula");
+    if (r > this.maxRows) throw new Error("row " + r + " is outside the tab");
+    this.cells.set(`${r},${c}`, { formula });
+  }
+  getParent() { return this.parent; }
   // copies what Google does when a value is written
   set(r, c, value) {
     let v = value;
@@ -172,7 +213,7 @@ class MockSheet {
 
 class MockSpreadsheet {
   constructor(sheetNames) {
-    this.sheets = sheetNames.map(n => new MockSheet(n));
+    this.sheets = sheetNames.map(n => Object.assign(new MockSheet(n), { parent: this }));
     this.active = this.sheets[0];
     this.toasts = [];
   }
@@ -180,7 +221,7 @@ class MockSpreadsheet {
   getSheetByName(name) { return this.sheets.filter(s => s.name === name)[0] || null; }
   insertSheet(name) {
     if (this.getSheetByName(name)) throw new Error("A sheet with that name already exists.");
-    const s = new MockSheet(name); this.sheets.push(s); this.active = s; return s;
+    const s = Object.assign(new MockSheet(name), { parent: this }); this.sheets.push(s); this.active = s; return s;
   }
   setActiveSheet(sheet) { this.active = sheet; }
   moveActiveSheet(pos) { this.sheets.splice(this.sheets.indexOf(this.active), 1); this.sheets.splice(pos - 1, 0, this.active); }
@@ -226,6 +267,7 @@ function makeEnv(startSheets = ["Sheet1"], answers = []) {
   const context = vm.createContext({
     SpreadsheetApp: { getActiveSpreadsheet: () => ss, getUi: () => ui,
       BandingTheme: { LIGHT_GREY: "LIGHT_GREY" },
+      flush: () => {},
       newDataValidation: () => { const rule = {}; return {
         requireValueInList(list) { rule.list = list.map(String); return this; },
         requireValueInRange(range) { rule.source = range; return this; },
@@ -255,6 +297,8 @@ function makeEnv(startSheets = ["Sheet1"], answers = []) {
     "refreshBoard, onEdit, onRowsChanged, turnOnRowUpdates, turnOffRowUpdates, buildBoard_, realDay_, normaliseName_, " +
     "applyLook, headerKey_ };";
   vm.runInContext(code, context);
+  // a stopped stopwatch, so two runs give the same banner; one test sets its own times
+  vm.runInContext("Date.now = () => 1000;", context);
   return { ss, api: context.API, alerts, menus, logs, context, lockState, triggers, clock };
 }
 
@@ -289,7 +333,8 @@ function dataRows(sheet, headerRow = 2) {
   const out = [];
   const lastRow = sheet.getLastRow(), lastColumn = sheet.getLastColumn();   // counted once: it is slow here
   for (let r = headerRow + 1; r <= lastRow; r++) {
-    const row = []; for (let c = 1; c <= lastColumn; c++) row.push(sheet.get(r, c)); out.push(row);
+    const row = []; for (let c = 1; c <= lastColumn; c++) row.push(sheet.get(r, c));
+    if (row.some(v => v !== "")) out.push(row);
   }
   return out;
 }
@@ -577,7 +622,7 @@ test("SetupData.js matches the CSV files (row counts and fingerprints)", () => {
 });
 
 test("no region or tab name is written inside the engine code", () => {
-  ["Setup.js", "Config.js", "Menu.js", "Engine.js", "Refresh.js", "Triggers.js", "Format.js"].forEach(file => {
+  ["Setup.js", "Config.js", "Menu.js", "Engine.js", "Refresh.js", "Triggers.js", "Format.js", "Formulas.js"].forEach(file => {
     const code = fs.readFileSync(path.join(ROOT, "apps_script", file), "utf8");
     regions.forEach(r => assert.ok(code.indexOf(r[1]) === -1, `${file} must not contain the region name ${r[1]}`));
     ["All Deals", "Name Map", "Answer Key", "Delivery Tracker", "Lead Routing", "Calling Codes",

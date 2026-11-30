@@ -65,7 +65,8 @@ function setupDemo() {
   const problems = validateConfig_(readConfig_(ss), ss);
   if (problems.length > 0) throw new Error("The new Config tab has problems:\n- " + problems.join("\n- "));
 
-  // build the combined list straight away, so the Sheet is complete after one run
+  // build the combined list straight away, so the Sheet is complete after one run.
+  // This also puts the formulas on the region tabs (see Formulas.js).
   const cfg = readConfig_(ss);
   ss.setSpreadsheetTimeZone(cfg.layout.time_zone);
   const boardMessage = refreshBoard_(ss);
@@ -346,7 +347,9 @@ function writeDataTab_(sheet, L, header, rows, options) {
   const all = above.concat(rows.map(r => r.slice()));
   if (sheet.getMaxColumns() < nCols) sheet.insertColumnsAfter(sheet.getMaxColumns(), nCols - sheet.getMaxColumns());
 
-  (options.textColumns || []).forEach(c => sheet.getRange(1, c, sheet.getMaxRows(), 1).setNumberFormat("@"));
+  // data rows only: a plain text cell above them would show a total's formula as text
+  (options.textColumns || []).forEach(c =>
+    sheet.getRange(L.firstDataRow, c, sheet.getMaxRows() - L.firstDataRow + 1, 1).setNumberFormat("@"));
   sheet.getRange(1, 1, all.length, nCols).setValues(all);
   if (rows.length > 0) {
     (options.numberColumns || []).forEach(c => sheet.getRange(L.firstDataRow, c, rows.length, 1).setNumberFormat("#,##0"));

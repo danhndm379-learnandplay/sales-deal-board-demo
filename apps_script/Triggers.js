@@ -13,6 +13,7 @@
 /** Runs after every hand edit and decides what has to happen. */
 function onEdit(e) {
   if (!e || !e.range) return;
+  const started = Date.now();
   const ss = e.source || SpreadsheetApp.getActiveSpreadsheet();
   const range = e.range;
   const name = range.getSheet().getName();
@@ -35,14 +36,14 @@ function onEdit(e) {
     if (!isRegion && !feedsTheBoard) return;
 
     if (isRegion && editTouchesProbability_(cfg, range)) sortRegionTab_(range.getSheet(), cfg);
-    tryRefresh_(ss);
+    tryRefresh_(ss, started);
   });
 }
 
 /** Update the board, and do not let a trigger end in an unexplained error. */
-function tryRefresh_(ss) {
+function tryRefresh_(ss, startedAt) {
   try {
-    refreshBoard_(ss);
+    refreshBoard_(ss, startedAt);
   } catch (error) {
     // refreshBoard_ has already marked the master list and shown the reason
     console.log(String(error.message || error));
@@ -67,10 +68,11 @@ function editTouchesProbability_(cfg, range) {
  */
 function sortRegionTab_(sheet, cfg) {
   const firstRow = Number(cfg.layout.first_data_row);
-  const lastRow = sheet.getLastRow();
+  // only the rows that hold deals: the empty rows below them hold waiting formulas
+  const table = readTab_(sheet.getParent(), sheet.getName(), cfg);
+  const lastRow = lastDealRow_(table, cfg, sheet.getName());
   if (lastRow <= firstRow) return;
-  const header = sheet.getRange(Number(cfg.layout.header_row), 1, 1, sheet.getLastColumn()).getValues()[0]
-    .map(v => String(v).trim());
+  const header = table.header;
   const specs = cfg.sort.slice().sort((a, b) => Number(a.order) - Number(b.order)).map(rule => {
     const column = cfg.columns.filter(c => c.field === rule.field)[0];
     return { column: header.indexOf(column.header) + 1, ascending: rule.direction === "asc" };

@@ -190,16 +190,21 @@ function styleRegionTab_(ss, cfg, sheet) {
   const rules = [highlight_("=AND($" + columnLetter_(idColumn) + first + "<>\"\",COUNTIF(" + issuesList + ",$"
     + columnLetter_(idColumn) + first + ")>0)", [dataColumn_(sheet, cfg, idColumn)],
     cfg.look.bad_fill, cfg.look.bad_text, true)];
+  // a deal value that could not be worked out is marked red
+  const valueColumn = columnOf("deal_value");
+  rules.push(highlight_("=$" + columnLetter_(valueColumn) + first + "=" + formulaText_(cfg.rules.amount_error_text),
+    [dataColumn_(sheet, cfg, valueColumn)], cfg.look.bad_fill, cfg.look.bad_text, true));
   sheet.setConditionalFormatRules(rules.concat(
     dealHighlights_(sheet, cfg, columnOf("status"), columnOf("close_probability"), columnOf("billing_status"))));
 
   ["close_probability", "status", "created_date", "expected_close_date", "billing_status"].forEach(field => {
     dataColumn_(sheet, cfg, columnOf(field)).setHorizontalAlignment("center");
   });
-  // the deal value is worked out by the script, so it looks different from the columns you type in
-  dataColumn_(sheet, cfg, columnOf("deal_value")).setBackground(cfg.look.muted_fill).setFontWeight("bold");
-  sheet.getRange(Number(cfg.layout.header_row), columnOf("deal_value"))
-    .setNote("Worked out for you: the amount columns added up. Change an amount, not this cell.");
+  // the deal value is a formula, so it looks different from the columns you type in
+  dataColumn_(sheet, cfg, valueColumn).setBackground(cfg.look.muted_fill).setFontWeight("bold").setNumberFormat("#,##0");
+  sheet.getRange(Number(cfg.layout.header_row), valueColumn)
+    .setNote("A formula adds the amount columns. Change an amount, not this cell.");
+  styleRegionTotals_(sheet, cfg);
   // the region ID repeats the tab's own name, so it is tucked away
   sheet.hideColumns(columnOf("region_id"));
 }

@@ -6,8 +6,8 @@ Pushing to GitHub does **not** change a Google Sheet. The Sheet changes only aft
 
 ## 1. Put the script files in the Sheet
 
-The 10 files in the `apps_script` folder:
-`appsscript.json`, `ConfigStarter.js`, `Config.js`, `SetupData.js`, `Setup.js`, `Menu.js`, `Engine.js`, `Refresh.js`, `Triggers.js`, `Format.js`.
+The 11 files in the `apps_script` folder:
+`appsscript.json`, `ConfigStarter.js`, `Config.js`, `SetupData.js`, `Setup.js`, `Menu.js`, `Engine.js`, `Refresh.js`, `Triggers.js`, `Format.js`, `Formulas.js`.
 
 They can be sent with `clasp` (Google's command-line tool), or pasted by hand:
 
@@ -32,24 +32,28 @@ They can be sent with `clasp` (Google's command-line tool), or pasted by hand:
 | Six region tabs, together | 906 deals |
 | `All Deals` | 900 deals (6 repeats left out), highest close probability first, a link on every row. The banner says "Last updated" |
 | `Issues` | 41 problems, the same as `Answer Key` |
-| `Checks` | 8 checks, all PASS |
+| `Checks` | 9 checks, all PASS |
 | `Notes` | empty until you type a note |
 | `Admin Lists` | the choices behind the drop-down lists, one column per list |
 | 11 report tabs | the line "Built in a later step" |
 
 Other data rows: `Last Week` 892, `Targets` 216, `Spend History` 183, `Delivery Tracker` 450, `Contacts` 126, `Name Map` 68, `Accounts` 61, `Salespeople` 18, `Calling Codes` 12.
 
+A **formula** is a calculation typed in a cell. On each region tab, `Deal value (calculated)` is a formula on every deal row and on 25 empty rows below. The top line of each region tab shows three formula totals: `Won`, `Open 50%+` and `Open <50%`. These totals add every row on that tab, including a repeated deal that `All Deals` leaves out, so the six tabs can add up to more than `All Deals`.
+
 Tabs are coloured by group. On region tabs and `All Deals`, status, close probability and billing status are colour-coded. On region tabs a red Deal ID means the deal is listed on `Issues`. A few account names show a small red corner: these are the names typed differently on purpose.
 
 ## 4. Try the drop-down lists and totals
 
 1. On a region tab, click any cell under `Owner`, `Product`, `Package tier`, `Delivery site`, `Status`, `Close probability (%)`, `Setup`, `Training`, `Support` or `Billing status`. A list opens.
-2. Change an amount, for example `Other amount`. `Deal value (calculated)` changes by itself.
-3. On `Admin Lists`, type a new package under the last one in `Package tier`. It now appears in the `Package tier` drop-down.
+2. Change an amount, for example `Other amount`. `Deal value (calculated)` and one total on the top line change straight away, because they are formulas. `All Deals` follows when the script finishes.
+3. Type words in an amount cell. The deal value shows `Check amounts` in red. Press **Ctrl+Z** to undo.
+4. Type a number over a deal value. The next update puts the formula back.
+5. On `Admin Lists`, type a new package under the last one in `Package tier`. It now appears in the `Package tier` drop-down.
 
 ## 5. Try the live updating
 
-1. **Change a probability.** On a region tab, change an open deal's `Close probability (%)` to 90. The region tab re-sorts, and `All Deals` shows the new value and position. This takes a few seconds.
+1. **Change a probability.** On a region tab, change an open deal's `Close probability (%)` to 90. The region tab re-sorts, and `All Deals` shows the new value and position. The `All Deals` top line ends with how long the script took, for example `(update took 6.2 s)`. Google can add a short wait before the script starts.
 2. **Open the source.** On `All Deals`, click **Open row**. It jumps to that deal on its region tab.
 3. **Type a note** in the `Note` column of `All Deals`. A message says it was saved. Check the `Notes` tab.
 4. **Move that deal.** Change its probability on the region tab. The note moves with the deal.
@@ -62,8 +66,9 @@ After you edit deals, two checks about planted problems may show FAIL. That is e
 ## 6. What to send back
 
 1. A screenshot of the `Checks` tab after setup.
-2. Whether each of the steps in parts 4 and 5 worked.
-3. Any red error message, copied as text.
+2. The time shown at the end of the `All Deals` top line after you change an amount.
+3. Whether each of the steps in parts 4 and 5 worked.
+4. Any red error message, copied as text.
 
 ## If something goes wrong
 
@@ -72,6 +77,7 @@ After you edit deals, two checks about planted problems may show FAIL. That is e
 - **"SetupData.js is missing"** or **"old or cut short":** add the new `SetupData` file again.
 - **"Config tab problems" or a missing tab:** check that all the files are the new versions, then run `setupDemo`.
 - **No Deal Board menu:** reload the Sheet's browser tab.
+- **A deal value or total shows an old or typed number:** choose **Deal Board > Refresh now**. It puts the formulas back.
 - **Changed a colour or limit on `Config`:** choose **Deal Board > Apply colours and drop-downs**.
 
 ## Limits

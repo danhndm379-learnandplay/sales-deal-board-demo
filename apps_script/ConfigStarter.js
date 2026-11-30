@@ -18,7 +18,9 @@ const STARTER = {
     ["first_data_row", "3", "First row of data on every data tab"],
     ["banner_text", "Illustrative data - every name and number in this Sheet is made up", "Text of the banner"],
     ["demo_today", "2026-11-24", "The fixed 'today' of the demo, so results do not change from day to day"],
-    ["time_zone", "Australia/Melbourne", "Time zone used for the 'Last updated' time"]
+    ["time_zone", "Australia/Melbourne", "Time zone used for the 'Last updated' time"],
+    ["formula_spare_rows", "25", "Empty rows below the deals on each region tab that already hold the value formula"],
+    ["totals_column", "6", "Column number where the totals line starts, on the banner row of each region tab"]
   ],
 
   // [Tabs]: the name of each non-region tab
@@ -166,7 +168,9 @@ const STARTER = {
     ["billing_none", "Not invoiced", "Billing status of a deal with no invoice"],
     ["billing_invoiced", "Invoiced", "Billing status: invoice sent"],
     ["billing_paid", "Paid", "Billing status: paid"],
-    ["billing_overdue", "Overdue", "Billing status: payment is late"]
+    ["billing_overdue", "Overdue", "Billing status: payment is late"],
+    ["likely_probability", "50", "The totals line on a region tab splits open deals at this close probability"],
+    ["amount_error_text", "Check amounts", "Shown instead of a deal value when an amount is not a number of zero or more"]
   ],
 
   // [Sorting]: how All Deals is ordered (1 = first)

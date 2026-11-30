@@ -123,7 +123,7 @@ test("the Issues tab lists exactly the planted problems, no more and no fewer", 
 test("all checks pass on the untouched demo data, and the totals match a separate sum", () => {
   const env = board();
   const all = records(env.tab("Checks"));
-  assert.strictEqual(all.length, 8);
+  assert.strictEqual(all.length, 9);
   all.forEach(c => assert.strictEqual(c.Result, "PASS", `${c.Check}: expected ${c.Expected}, got ${c.Actual}`));
   const total = expectedMaster().reduce((sum, d) => sum + Number(d.deal_value), 0);
   assert.strictEqual(master(env).reduce((sum, r) => sum + r["Deal value"], 0), total);
@@ -158,7 +158,7 @@ test("changing a probability re-sorts that region tab and updates the master lis
   assert.strictEqual(row["Close probability (%)"], target);
   const linkRow = Number(/range=A(\d+)/.exec(row["Source"])[1]);
   assert.strictEqual(env.tab(region).get(linkRow, 1), deal.deal_id, "link must follow the re-sorted row");
-  assert.ok(String(env.tab("All Deals").get(1, 1)).endsWith("Last updated 2026-11-29 11:11"));
+  assert.ok(String(env.tab("All Deals").get(1, 1)).endsWith("Last updated 2026-11-29 11:11 (update took 0.0 s)"));
 });
 
 test("editing another column leaves the region tab order alone", () => {
@@ -381,6 +381,190 @@ test("typing an amount works out the deal value on the region tab and the master
   assert.strictEqual(at()["Deal value (calculated)"], wanted, "a typed total is replaced by the sum");
   typeInto(env, region, at()._row, "Other amount", "");
   assert.strictEqual(at()["Deal value (calculated)"], wanted - 2500, "an empty amount counts as nothing");
+});
+
+// ---------------------------------------------------------------------------
+// Cell formulas on the region tabs
+// ---------------------------------------------------------------------------
+const VALUE = "Deal value (calculated)";
+const AMOUNTS = ["setup_amount", "training_amount", "support_amount", "other_amount"];
+/** The formula stored in a cell, or "" when the cell holds a typed value. */
+const formulaAt = (sheet, row, column) => sheet.getRange(row, column, 1, 1).getFormulas()[0][0];
+/** The formula we expect on one row, written out here rather than taken from the script. */
+function expectedFormula(sheet, row) {
+  const letters = ["Setup amount", "Training amount", "Support amount", "Other amount"]
+    .map(h => String.fromCharCode(64 + columnNumber(sheet, h)));
+  const cells = letters.map(l => l + row).join(",");
+  return `=IF(COUNTA(${cells})=0,"",IF(OR(COUNT(${cells})<COUNTA(${cells}),MIN(${cells})<0),"Check amounts",SUM(${cells})))`;
+}
+/** Every row that should hold a formula does, and it points at its own row. */
+function assertFormulasInPlace(env, region, dealCount, spare = 25) {
+  const sheet = env.tab(region), column = columnNumber(sheet, VALUE);
+  for (let row = 3; row < 3 + dealCount + spare; row++) {
+    assert.strictEqual(formulaAt(sheet, row, column), expectedFormula(sheet, row), `${region} row ${row}`);
+  }
+}
+const countIn = region => deals.filter(d => regionNames[d.region_id] === region).length;
+/** The totals line of a region tab as { label: value }. */
+function totalsLine(env, region) {
+  const sheet = env.tab(region), out = {};
+  [6, 8, 10].forEach(c => { out[sheet.get(1, c)] = sheet.get(1, c + 1); });
+  return out;
+}
+
+test("every deal row and 25 empty rows hold the value formula, and the empty rows look empty", () => {
+  const env = board();
+  Object.values(regionNames).forEach(region => {
+    assertFormulasInPlace(env, region, countIn(region));
+    const sheet = env.tab(region), column = columnNumber(sheet, VALUE);
+    assert.strictEqual(formulaAt(sheet, 3 + countIn(region) + 25, column), "", "no formula beyond the spare rows");
+    for (let row = 3 + countIn(region); row < 3 + countIn(region) + 25; row++) {
+      assert.strictEqual(sheet.get(row, column), "");
+    }
+  });
+});
+
+test("each region's totals line matches a separate sum from the CSV files", () => {
+  const env = board();
+  Object.values(regionNames).forEach(region => {
+    const mine = deals.filter(d => regionNames[d.region_id] === region);
+    const sum = test => mine.filter(test).reduce((total, d) => total + Number(d.deal_value), 0);
+    const want = {
+      "Won": sum(d => d.status === "Won"),
+      "Open 50%+": sum(d => d.status === "Open" && Number(d.close_probability) >= 50),
+      "Open <50%": sum(d => d.status === "Open" && Number(d.close_probability) < 50)
+    };
+    assert.deepStrictEqual(totalsLine(env, region), want, region);
+    assert.ok(want["Won"] > 0 && want["Open 50%+"] > 0 && want["Open <50%"] > 0, "each total must have something to add");
+  });
+});
+
+test("value and totals change as soon as an amount is typed, before any script runs", () => {
+  const env = board();
+  const deal = cleanOpenDeal(), region = regionNames[deal.region_id];
+  const sheet = env.tab(region), row = findDeal(env, region, deal.deal_id)._row;
+  const label = Number(deal.close_probability) >= 50 ? "Open 50%+" : "Open <50%";
+  const before = totalsLine(env, region)[label];
+  const masterBefore = JSON.stringify(master(env));
+  sheet.set(row, columnNumber(sheet, "Other amount"), Number(deal.other_amount) + 1000);   // no trigger
+  assert.strictEqual(sheet.get(row, columnNumber(sheet, VALUE)), Number(deal.deal_value) + 1000);
+  assert.strictEqual(totalsLine(env, region)[label], before + 1000);
+  assert.strictEqual(JSON.stringify(master(env)), masterBefore, "the master list waits for the script");
+});
+
+test("a typed-over value or total gets its formula back at the next update", () => {
+  const env = board();
+  const deal = cleanOpenDeal(), region = regionNames[deal.region_id];
+  const sheet = env.tab(region), row = findDeal(env, region, deal.deal_id)._row;
+  const column = columnNumber(sheet, VALUE), won = totalsLine(env, region)["Won"];
+  sheet.set(1, 7, 5);
+  typeInto(env, region, row, VALUE, 1);
+  assert.strictEqual(formulaAt(sheet, row, column), expectedFormula(sheet, row));
+  assert.strictEqual(sheet.get(row, column), Number(deal.deal_value));
+  assert.strictEqual(totalsLine(env, region)["Won"], won);
+});
+
+test("an update with nothing missing does not rewrite any formula", () => {
+  const env = board();
+  const writes = () => Object.values(regionNames).map(r => env.tab(r).formulaWrites);
+  const before = writes();
+  env.api.refreshBoard();
+  assert.deepStrictEqual(writes(), before);
+});
+
+test("a new deal in an empty row has its value at once, and the empty rows are topped up", () => {
+  const env = board();
+  const region = Object.values(regionNames)[0], sheet = env.tab(region), row = 3 + countIn(region);
+  const firm = Object.values(firms)[0];
+  const typed = { "Deal ID": "D9200", "Account (as typed)": firm.company_name, "Other amount": 4000,
+    "Setup amount": 1500 };
+  Object.keys(typed).forEach(h => sheet.set(row, columnNumber(sheet, h), typed[h]));
+  assert.strictEqual(sheet.get(row, columnNumber(sheet, VALUE)), 5500, "before any script runs");
+  env.api.onEdit({ source: env.ss, range: sheet.getRange(row, 1, 1, 21) });
+  assert.strictEqual(master(env).filter(r => r["Deal ID"] === "D9200")[0]["Deal value"], 5500);
+  assertFormulasInPlace(env, region, countIn(region) + 1);
+});
+
+test("a deal typed far below the empty rows still gets a formula", () => {
+  const env = board();
+  const region = Object.values(regionNames)[0], sheet = env.tab(region), row = 3 + countIn(region) + 60;
+  sheet.set(row, 1, "D9300");
+  sheet.set(row, columnNumber(sheet, "Other amount"), 700);
+  env.api.onEdit({ source: env.ss, range: sheet.getRange(row, 1, 1, 21) });
+  // the row has no probability yet, so the sort that follows this edit moves it up to the other deals
+  const found = findDeal(env, region, "D9300");
+  assert.strictEqual(found._row, 3 + countIn(region));
+  assert.strictEqual(found[VALUE], 700);
+  assertFormulasInPlace(env, region, countIn(region) + 1);
+
+  // and without any sort: only one amount cell is edited
+  const far = found._row + 60;
+  sheet.set(far, 1, "D9301");
+  typeInto(env, region, far, "Other amount", 800);
+  assert.strictEqual(sheet.get(far, columnNumber(sheet, VALUE)), 800);
+  assert.strictEqual(formulaAt(sheet, far, columnNumber(sheet, VALUE)), expectedFormula(sheet, far));
+});
+
+test("words or a minus amount show a warning, not a wrong total", () => {
+  const env = board();
+  const deal = cleanOpenDeal(), region = regionNames[deal.region_id];
+  const at = () => findDeal(env, region, deal.deal_id);
+  ["about 500", -500].forEach(bad => {
+    typeInto(env, region, at()._row, "Other amount", bad);
+    assert.strictEqual(at()[VALUE], "Check amounts", String(bad));
+    assert.ok(issues(env).some(i => i["Deal ID"] === deal.deal_id && i["Problem type"] === "bad_value"));
+    assert.strictEqual(checks(env)["Deal values on the region tabs agree with the script's own sums"].Result, "PASS");
+  });
+  AMOUNTS.map(f => f.charAt(0).toUpperCase() + f.slice(1).replace("_", " "))
+    .forEach(h => typeInto(env, region, at()._row, h, ""));
+  assert.strictEqual(at()[VALUE], "", "no amounts at all leaves the value blank");
+  assert.strictEqual(checks(env)["Deal values on the region tabs agree with the script's own sums"].Result, "PASS");
+});
+
+test("the value check fails when a region tab shows a different number", () => {
+  const env = board();
+  const rules = env.config.rules;
+  const deal = { deal_id: "D1", region_id: "R01", region_name: "x", row: 3, sheet_id: 1, salesperson_id: "S01",
+    account_name_typed: "A", product: "p", package_tier: "q", status: "Open", close_probability: 40,
+    created_date: "2026-01-01", expected_close_date: "2027-01-01", setup_choice: "None", setup_amount: 0,
+    training_choice: "None", training_amount: 0, support_choice: "None", support_amount: 0, other_amount: 900,
+    billing_status: "Not invoiced", invoice_number: "" };
+  const wrong = shown => env.api.buildBoard_({ rules, sort: env.config.sort, problems: env.config.problems,
+    today: "2026-11-24", deals: [Object.assign({}, deal, { shown_value: shown })], accounts: [], nameMap: [],
+    salespeople: [], notes: {} }).wrongValues;
+  assert.strictEqual(wrong(900), 0);
+  assert.strictEqual(wrong(899), 1);
+  assert.strictEqual(wrong(""), 1);
+  assert.strictEqual(wrong("Check amounts"), 1);
+});
+
+test("sorting keeps every formula pointing at its own row", () => {
+  const env = board();
+  const deal = cleanOpenDeal(), region = regionNames[deal.region_id];
+  typeInto(env, region, findDeal(env, region, deal.deal_id)._row, "Close probability (%)",
+    deal.close_probability === "90" ? 10 : 90);
+  assertFormulasInPlace(env, region, countIn(region));
+  const byId = Object.fromEntries(deals.map(d => [d.deal_id, Number(d.deal_value)]));
+  records(env.tab(region)).forEach(r => assert.strictEqual(r[VALUE], byId[r["Deal ID"]], r["Deal ID"]));
+});
+
+test("a new split limit in Config changes the totals line, with no code change", () => {
+  const env = board();
+  const region = Object.values(regionNames)[0], config = env.tab("Config");
+  let row = 1;
+  while (config.get(row, 1) !== "likely_probability") row++;
+  config.set(row, 2, "80");
+  env.api.onEdit({ source: env.ss, range: config.getRange(row, 2, 1, 1) });
+  const want = deals.filter(d => regionNames[d.region_id] === region && d.status === "Open"
+    && Number(d.close_probability) >= 80).reduce((total, d) => total + Number(d.deal_value), 0);
+  assert.strictEqual(totalsLine(env, region)["Open 80%+"], want);
+});
+
+test("the banner says how long the update took", () => {
+  const env = board();
+  require("vm").runInContext("(() => { let t = 0; Date.now = () => (t += 6200) - 6200; })()", env.context);
+  env.api.refreshBoard();
+  assert.ok(String(env.tab("All Deals").get(1, 1)).endsWith("(update took 6.2 s)"), env.tab("All Deals").get(1, 1));
 });
 
 test("an add-on or billing entry that does not agree is flagged", () => {
