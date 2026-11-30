@@ -271,7 +271,8 @@ function styleSupportingTabs_(ss, cfg) {
     ["issues", "Action", "fix", look.info_fill, look.info_text],
     ["checks", "Result", "PASS", look.good_fill, look.good_text],
     ["checks", "Result", "FAIL", look.bad_fill, look.bad_text],
-    ["delivery_tracker", "delivery_status", "Done", look.good_fill, look.good_text],
+    ["delivery_tracker", "delivery_status", cfg.rules.delivery_done, look.good_fill, look.good_text],
+    ["delivery_tracker", DELIVERY_HEADINGS[4], cfg.rules.delivery_overdue_text, look.bad_fill, look.bad_text],
     ["delivery_tracker", "delivery_status", "In progress", look.warn_fill, look.warn_text],
     ["delivery_tracker", "delivery_status", "Not started", look.muted_fill, look.muted_text],
     ["accounts", "account_type", cfg.rules.tag_new, look.new_fill, look.new_text],
@@ -294,8 +295,9 @@ function styleSupportingTabs_(ss, cfg) {
     const status = headingColumn_(delivery.sheet, cfg, "delivery_status");
     if (due > 0 && status > 0) {
       const dueCell = "$" + columnLetter_(due) + first, statusCell = "$" + columnLetter_(status) + first;
-      delivery.rules.unshift(highlight_('=AND(' + dueCell + '<>"",' + statusCell + '<>"Done",' + dueCell + '<"'
-        + cfg.layout.demo_today + '")', [dataColumn_(delivery.sheet, cfg, due)], look.bad_fill, look.bad_text, true));
+      delivery.rules.unshift(highlight_('=AND(' + dueCell + '<>"",' + statusCell + "<>"
+        + formulaText_(cfg.rules.delivery_done) + "," + dueCell + '<"' + cfg.layout.demo_today + '")',
+        [dataColumn_(delivery.sheet, cfg, due)], look.bad_fill, look.bad_text, true));
     }
   }
 

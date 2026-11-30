@@ -7,7 +7,14 @@
  * slip through untested.
  * It is this test's own reading of how Google behaves. Only a real Google Sheet can
  * confirm it.
+ *
+ * The report formulas read other tabs or use functions such as FILTER. This calculator
+ * does not try to work those out: it answers NOT_CALCULATED, and so does any formula
+ * that reads such a cell. So an offline test can never show a false PASS for a report.
  */
+
+const NOT_CALCULATED = "(calculated by Google)";
+const NEEDS_GOOGLE = /!|\b(ARRAYFORMULA|LET|FILTER|SORT|COUNTIF|COUNTIFS|SUMPRODUCT|VLOOKUP|IFNA)\(/;
 
 function columnNumber(letters) {
   return [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
@@ -79,6 +86,7 @@ function cellsOf(sheet, ref) {
   for (let r = from.row; r <= lastRow; r++) {
     for (let c = from.column; c <= to.column; c++) values.push(sheet.get(r, c));
   }
+  if (values.includes(NOT_CALCULATED)) throw Object.assign(new Error(NOT_CALCULATED), { notCalculated: true });
   return values;
 }
 
@@ -127,8 +135,14 @@ const cache = new Map();
 
 /** The result of a formula typed on a pretend tab. */
 function evaluate(sheet, formula) {
+  if (NEEDS_GOOGLE.test(formula)) return NOT_CALCULATED;
   if (!cache.has(formula)) cache.set(formula, parse(tokenise(formula.slice(1))));
-  return work(sheet, cache.get(formula));
+  try {
+    return work(sheet, cache.get(formula));
+  } catch (error) {
+    if (error.notCalculated) return NOT_CALCULATED;
+    throw error;
+  }
 }
 
-module.exports = { evaluate };
+module.exports = { evaluate, NOT_CALCULATED };

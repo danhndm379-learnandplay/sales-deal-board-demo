@@ -22,7 +22,11 @@ const REQUIRED_LOOK_COLOURS = ["heading_text_colour", "banner_colour", "stripe_o
 const REQUIRED_TAB_ROLES = ["master", "accounts", "name_map", "salespeople", "notes", "issues", "answer_key", "checks", "admin_lists",
   "start_here", "products", "targets", "delivery_tracker", "pipeline_summary", "closed_won", "renewals",
   "monthly_results", "monthly_leaderboard", "new_client_ranking", "sales_by_product", "contacts",
-  "spend_history", "account_view", "hierarchy", "last_week", "weekly_comparison", "calling_codes", "lead_routing"];
+  "spend_history", "account_summary", "account_view", "hierarchy", "last_week", "weekly_comparison", "calling_codes",
+  "lead_routing"];
+// the master list columns that the report formulas read
+const REPORT_MASTER_FIELDS = ["deal_id", "region_name", "owner_name", "account_name", "account_type", "product",
+  "deal_value", "close_probability", "status", "expected_close_date", "billing_status"];
 const REQUIRED_DEAL_FIELDS = ["deal_id", "region_id", "salesperson_id", "account_name_typed", "product",
   "package_tier", "delivery_site", "status", "close_probability", "created_date", "expected_close_date",
   "setup_choice", "setup_amount", "training_choice", "training_amount", "support_choice", "support_amount",
@@ -30,7 +34,8 @@ const REQUIRED_DEAL_FIELDS = ["deal_id", "region_id", "salesperson_id", "account
 const REQUIRED_RULES = ["status_won", "status_lost", "status_open", "probability_won", "probability_lost",
   "open_probability_min", "open_probability_max", "tag_new", "tag_existing", "unassigned_label", "duplicate_fields",
   "name_ending_to_ignore", "amount_fields", "addon_pairs", "addon_none", "billing_none", "billing_invoiced",
-  "billing_paid", "billing_overdue", "likely_probability", "amount_error_text"];
+  "billing_paid", "billing_overdue", "likely_probability", "amount_error_text", "renewal_window_days", "delivery_done",
+  "delivery_overdue_text", "lead_code_digits", "lead_routed_text", "lead_review_text"];
 const REQUIRED_PROBLEM_TYPES = ["repeated_deal", "typed_name_variant", "missing_owner", "close_before_created",
   "impossible_date", "won_but_probability_not_100", "open_past_expected_close",
   "unknown_name", "unknown_owner", "unknown_status", "probability_out_of_range", "bad_value", "duplicate_deal_id",
@@ -179,6 +184,9 @@ function validateConfig_(cfg, ss) {
   ["deal_id", "note"].forEach(field => {
     if (!cfg.masterColumns.some(c => c.field === field)) bad("Master columns: the field '" + field + "' is needed (notes depend on it).");
   });
+  REPORT_MASTER_FIELDS.forEach(field => {
+    if (!cfg.masterColumns.some(c => c.field === field)) bad("Master columns: the field '" + field + "' is needed (the report tabs read it).");
+  });
   if (new Set(masterHeaders).size !== masterHeaders.length) bad("Master columns: two columns have the same header text.");
 
   // [Rules]
@@ -186,7 +194,7 @@ function validateConfig_(cfg, ss) {
     if (cfg.rules[key] === undefined || cfg.rules[key] === "") bad("Rules: '" + key + "' is missing or blank.");
   });
   ["probability_won", "probability_lost", "open_probability_min", "open_probability_max",
-    "likely_probability"].forEach(key => {
+    "likely_probability", "renewal_window_days", "lead_code_digits"].forEach(key => {
     if (cfg.rules[key] && !isWholeNumber_(cfg.rules[key])) bad("Rules: '" + key + "' must be a whole number.");
   });
   if (Number(cfg.rules.open_probability_min) > Number(cfg.rules.open_probability_max)) {

@@ -37,14 +37,15 @@ function onEdit(e) {
 
     if (isRegion && editTouchesProbability_(cfg, range)) sortRegionTab_(range.getSheet(), cfg);
     timer.lap("Starting and sorting");
-    tryRefresh_(ss, timer);
+    // a changed setting can change the report formulas, for example when a region is added
+    tryRefresh_(ss, timer, false, name === CONFIG_TAB_NAME);
   });
 }
 
 /** Update the board, and do not let a trigger end in an unexplained error. */
-function tryRefresh_(ss, watch, rewriteAll) {
+function tryRefresh_(ss, watch, rewriteAll, rebuildReports) {
   try {
-    refreshBoard_(ss, watch, rewriteAll);
+    refreshBoard_(ss, watch, rewriteAll, rebuildReports);
   } catch (error) {
     // refreshBoard_ has already marked the master list and shown the reason
     console.log(String(error.message || error));

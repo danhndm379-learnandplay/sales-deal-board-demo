@@ -13,6 +13,7 @@
 
 const assert = require("assert");
 const { makeEnv, readCsv, dataRows } = require("./test_setup.js");
+const { NOT_CALCULATED } = require("./mock_formulas.js");
 
 /** A CSV file as a list of objects, one per row. */
 function table(file) {
@@ -123,8 +124,10 @@ test("the Issues tab lists exactly the planted problems, no more and no fewer", 
 test("all checks pass on the untouched demo data, and the totals match a separate sum", () => {
   const env = board();
   const all = records(env.tab("Checks"));
-  assert.strictEqual(all.length, 9);
-  all.forEach(c => assert.strictEqual(c.Result, "PASS", `${c.Check}: expected ${c.Expected}, got ${c.Actual}`));
+  assert.strictEqual(all.length, 15);
+  all.slice(0, 9).forEach(c => assert.strictEqual(c.Result, "PASS", `${c.Check}: expected ${c.Expected}, got ${c.Actual}`));
+  // the six report checks are formulas that only Google can work out
+  all.slice(9).forEach(c => assert.strictEqual(c.Result, NOT_CALCULATED, c.Check));
   const total = expectedMaster().reduce((sum, d) => sum + Number(d.deal_value), 0);
   assert.strictEqual(master(env).reduce((sum, r) => sum + r["Deal value"], 0), total);
 });
@@ -344,6 +347,10 @@ test("a new region is added with settings only, no code change", () => {
   env.api.onEdit({ source: env.ss, range: config.getRange(at, 1, 1, 3) });
   assert.strictEqual(master(env).length, count + 1);
   assert.strictEqual(master(env).filter(r => r["Deal ID"] === "D9100")[0]["Region"], "Gullhaven");
+
+  // and it reaches the reports: the region list, one more pipeline row, and the checks
+  assert.deepStrictEqual(regionList(env), Object.values(regionNames).concat("Gullhaven"));
+  assertPipeline(env, 7);
 });
 
 /** How many filled cells of each drop-down column hold a value that is not on the list. */
@@ -568,11 +575,20 @@ test("the banner says how long the update took, and its note times each part", (
   const env = board();
   tickingClock(env);
   env.api.refreshBoard();
-  assert.ok(String(env.tab("All Deals").get(1, 1)).endsWith("(update took 5.0 s)"), env.tab("All Deals").get(1, 1));
+  assert.ok(String(env.tab("All Deals").get(1, 1)).endsWith("(update took 6.0 s)"), env.tab("All Deals").get(1, 1));
   assert.deepStrictEqual(bannerNote(env).split("\n"), ["Time taken by the last update:",
     "Checking the settings: 1.0 s", "Reading the tabs: 1.0 s", "Working out the list: 1.0 s",
-    "Writing the master list (900 rows rewritten): 1.0 s",
-    "Writing the issue and check lists (50 rows rewritten): 1.0 s"]);
+    "Writing the master list (900 rows rewritten): 1.0 s", "Placing the report formulas: 1.0 s",
+    "Writing the issue and check lists (56 rows rewritten): 1.0 s"]);
+});
+
+test("the timing note says 1 row, and 0 rows or more than one say rows", () => {
+  const env = board();
+  const deal = cleanOpenDeal(), region = regionNames[deal.region_id];
+  typeInto(env, region, findDeal(env, region, deal.deal_id)._row, "Invoice number", "INV-X");
+  assert.ok(bannerNote(env).includes("Writing the master list (1 row rewritten):"), bannerNote(env));
+  assert.ok(bannerNote(env).includes("Writing the issue and check lists (0 rows rewritten):"), bannerNote(env));
+  assert.ok(!/\b1 rows\b/.test(bannerNote(env)));
 });
 
 test("after a hand edit the timings start with the work done before the rebuild", () => {
@@ -785,6 +801,235 @@ test("real calendar days and plain names are judged correctly", () => {
   assert.strictEqual(api.realDay_("2028-02-29"), "2028-02-29");
   ["2026-02-29", "2026-06-31", "2026-13-01", "31/01/2026", ""].forEach(bad => assert.strictEqual(api.realDay_(bad), null, bad));
   assert.strictEqual(api.normaliseName_("  Alpha   Works PTY. LTD. ", "Pty Ltd"), "alpha works");
+});
+
+// ---------------------------------------------------------------------------
+// Report tabs. Offline we check what each formula points at. Only a real Google
+// Sheet can work the formulas out; tests/expected_reports.py has the answers.
+// ---------------------------------------------------------------------------
+const REPORT_TABS = ["Pipeline Summary", "Closed Won", "Renewals", "Delivery Tracker"];
+
+const letterOf = n => (n > 26 ? letterOf(Math.floor((n - 1) / 26)) : "") + String.fromCharCode(65 + ((n - 1) % 26));
+/** The master list column with this heading, as a formula writes it. */
+function inMaster(env, heading) {
+  const column = columnNumber(env.tab("All Deals"), heading);
+  assert.ok(column > 0, "no master column " + heading);
+  const letter = letterOf(column);
+  return `'All Deals'!$${letter}$3:$${letter}`;
+}
+/** Every master list column a formula reads, turned back into headings, in order. */
+const masterHeadingsIn = (env, formula) => [...formula.matchAll(/'All Deals'!\$([A-Z]+)\$3:\$\1(?![A-Z])/g)]
+  .map(m => String(env.tab("All Deals").get(2, [...m[1]].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0))));
+const rowTexts = (sheet, row, from, count) => [...Array(count).keys()].map(i => String(sheet.get(row, from + i)));
+
+/** The region names the script copied to the admin lists tab. */
+function regionList(env) {
+  const sheet = env.tab("Admin Lists"), column = columnNumber(sheet, "Region (from Config)");
+  assert.ok(column > 0, "the region list is missing");
+  const out = [];
+  for (let row = 3; sheet.get(row, column) !== ""; row++) out.push(sheet.get(row, column));
+  return out;
+}
+
+/** One pipeline row per region reading the region list, then the total row, then nothing. */
+function assertPipeline(env, count) {
+  const sheet = env.tab("Pipeline Summary");
+  const listColumn = letterOf(columnNumber(env.tab("Admin Lists"), "Region (from Config)"));
+  const region = inMaster(env, "Region"), status = inMaster(env, "Status"), value = inMaster(env, "Deal value");
+  const probability = inMaster(env, "Close probability (%)");
+  for (let row = 3; row < 3 + count; row++) {
+    assert.deepStrictEqual([1, 2, 3, 4].map(c => formulaAt(sheet, row, c)), [
+      `='Admin Lists'!${listColumn}${row}`,
+      `=COUNTIFS(${region},$A${row},${status},"Open")`,
+      `=SUMIFS(${value},${region},$A${row},${status},"Open")`,
+      `=SUMPRODUCT((${region}=$A${row})*(${status}="Open"),${value},${probability})/100`], "pipeline row " + row);
+  }
+  const total = 3 + count, last = total - 1;
+  assert.strictEqual(sheet.get(total, 1), "Total");
+  assert.deepStrictEqual([2, 3, 4].map(c => formulaAt(sheet, total, c)),
+    [`=SUM(B3:B${last})`, `=SUM(C3:C${last})`, `=SUM(D3:D${last})`]);
+  assert.strictEqual(sheet.getLastRow(), total, "nothing may be left under the total row");
+  const checksSheet = env.tab("Checks"), actual = columnNumber(checksSheet, "Actual");
+  assert.strictEqual(formulaAt(checksSheet, 12, actual), `='Pipeline Summary'!B${total}`);
+  assert.strictEqual(formulaAt(checksSheet, 13, actual), `='Pipeline Summary'!C${total}`);
+}
+
+/** Change one value in a Config section and let the edit trigger run. */
+function setConfig(env, name, value, column = 2) {
+  const config = env.tab("Config");
+  let row = 1;
+  while (config.get(row, 1) !== name) {
+    row++;
+    assert.ok(row <= config.getLastRow(), "no Config row " + name);
+  }
+  config.set(row, column, value);
+  env.api.onEdit({ source: env.ss, range: config.getRange(row, column, 1, 1) });
+}
+
+test("setup puts the region list and the pipeline formulas in place", () => {
+  const env = board();
+  assert.deepStrictEqual(regionList(env), Object.values(regionNames));
+  assert.deepStrictEqual(rowTexts(env.tab("Pipeline Summary"), 2, 1, 4),
+    ["Region", "Open deals", "Open value", "Open value x probability"]);
+  assertPipeline(env, 6);
+});
+
+test("the won deal report reads the right master columns, newest close date first", () => {
+  const env = board();
+  const sheet = env.tab("Closed Won"), formula = formulaAt(sheet, 3, 1);
+  const wanted = ["Deal ID", "Region", "Owner", "Account", "Account type (New or Existing)", "Product", "Deal value",
+    "Expected close date", "Billing status"];
+  assert.deepStrictEqual(masterHeadingsIn(env, formula), wanted.concat("Status"));
+  assert.ok(formula.startsWith("=IFNA(SORT(FILTER({"), formula);
+  assert.ok(formula.endsWith(`,${inMaster(env, "Status")}="Won"),8,FALSE,1,TRUE),"")`), formula);
+  assert.deepStrictEqual(rowTexts(sheet, 2, 1, 9), ["Deal ID", "Region", "Owner", "Account", "Account type",
+    "Product", "Deal value", "Close date", "Billing status"]);
+  assert.strictEqual(sheet.getLastRow(), 3, "one formula fills the whole report");
+});
+
+test("the renewal report matches contracts by deal ID and uses the 90 day window", () => {
+  const env = board();
+  const sheet = env.tab("Renewals"), formula = formulaAt(sheet, 3, 1);
+  const delivery = env.tab("Delivery Tracker");
+  const inDelivery = heading => {
+    const letter = letterOf(columnNumber(delivery, heading));
+    return `'Delivery Tracker'!$${letter}$3:$${letter}`;
+  };
+  assert.ok(formula.includes(`VLOOKUP(${inMaster(env, "Deal ID")},{${inDelivery("Deal ID")},`
+    + `${inDelivery("Contract end date")}},2,FALSE)`), formula);
+  assert.ok(formula.includes(`DATEVALUE(end_dates)-DATE(2026,11,24)`), formula);
+  assert.ok(formula.includes(`,end_dates>="2026-11-24",end_dates<=TEXT(DATE(2026,11,24)+90,"yyyy-mm-dd")),1,TRUE,3,TRUE)`),
+    formula);
+  assert.ok(formula.includes(`{end_dates,days_to_end,${inMaster(env, "Deal ID")},${inMaster(env, "Region")},`
+    + `${inMaster(env, "Owner")},${inMaster(env, "Account")},${inMaster(env, "Product")},${inMaster(env, "Deal value")}}`),
+    formula);
+  assert.deepStrictEqual(rowTexts(sheet, 2, 1, 8),
+    ["Contract end", "Days left", "Deal ID", "Region", "Owner", "Account", "Product", "Deal value"]);
+});
+
+test("the delivery tab keeps its typed columns and gains calculated ones beside them", () => {
+  const env = board();
+  const sheet = env.tab("Delivery Tracker");
+  const csv = readCsv("won_deal_details.csv");
+  dataRows(sheet).forEach((row, i) => assert.deepStrictEqual(row.slice(0, 6), csv[i + 1], "typed row " + (i + 1)));
+  assert.deepStrictEqual(rowTexts(sheet, 2, 7, 9), ["Region (calculated)", "Account (calculated)",
+    "Deal value (calculated)", "Deal status (calculated)", "Overdue (calculated)", "",
+    "Won, not on this tab (calculated)", "Missing: region", "Missing: account"]);
+  ["Region", "Account", "Deal value", "Status"].forEach((heading, i) => {
+    assert.strictEqual(formulaAt(sheet, 3, 7 + i), `=ARRAYFORMULA(IF($A$3:$A="","",IFNA(VLOOKUP($A$3:$A,`
+      + `{${inMaster(env, "Deal ID")},${inMaster(env, heading)}},2,FALSE),"")))`, heading);
+  });
+  assert.strictEqual(formulaAt(sheet, 3, 11),
+    `=ARRAYFORMULA(IF(($A$3:$A<>"")*($E$3:$E<>"")*($F$3:$F<>"Done")*($E$3:$E<"2026-11-24"),"Overdue",""))`);
+  assert.strictEqual(formulaAt(sheet, 3, 13), `=IFNA(SORT(FILTER({${inMaster(env, "Deal ID")},${inMaster(env, "Region")},`
+    + `${inMaster(env, "Account")}},${inMaster(env, "Status")}="Won",COUNTIF($A$3:$A,${inMaster(env, "Deal ID")})=0),1,TRUE),"")`);
+  const line = {};
+  for (let c = 6; c <= 15; c += 2) line[sheet.get(1, c)] = formulaAt(sheet, 1, c + 1);
+  assert.deepStrictEqual(line, {
+    "Done": `=COUNTIF($F$3:$F,"Done")`, "In progress": `=COUNTIF($F$3:$F,"In progress")`,
+    "Not started": `=COUNTIF($F$3:$F,"Not started")`, "Overdue": `=COUNTIF($K$3:$K,"Overdue")`,
+    "Won, not on this tab": `=COUNTIF($M$3:$M,"?*")` });
+  assert.ok(String(sheet.get(1, 1)).startsWith("Illustrative data"));
+});
+
+test("six report checks sit under the nine list checks, each comparing its own row", () => {
+  const env = board();
+  const sheet = env.tab("Checks");
+  const rows = records(sheet).slice(9);
+  const names = ["Pipeline total counts every open deal on the master list",
+    "Pipeline total value equals the open value on the master list", "Won deal report lists every won deal",
+    "Won deal report value equals the won value on the master list",
+    "Renewal report lists every won contract that ends in the window",
+    "Every won deal has a delivery row or is listed as missing"];
+  assert.deepStrictEqual(rows.map(r => r.Check), names);
+  for (let row = 12; row < 18; row++) {
+    assert.strictEqual(formulaAt(sheet, row, 4), `=IF(B${row}=C${row},"PASS","FAIL")`);
+    assert.ok(formulaAt(sheet, row, 2).startsWith("=") && formulaAt(sheet, row, 3).startsWith("="), "row " + row);
+  }
+  assert.strictEqual(formulaAt(sheet, 14, 3), `=COUNTIF('Closed Won'!$A$3:$A,"?*")`);
+  assert.strictEqual(formulaAt(sheet, 15, 3), `=SUM('Closed Won'!$G$3:$G)`);
+  assert.strictEqual(formulaAt(sheet, 16, 3), `=COUNTIF(Renewals!$C$3:$C,"?*")`);
+});
+
+/** Everything stored on the tabs a deal edit must leave alone, plus the report check rows. */
+function reportCells(env) {
+  const stored = name => [...env.tab(name).cells.entries()].sort();
+  const checkRows = stored("Checks").filter(([key]) => Number(key.split(",")[0]) >= 12);
+  return JSON.stringify(REPORT_TABS.concat("Admin Lists").map(stored).concat([checkRows]));
+}
+
+test("a normal deal edit touches no report tab and no report check", () => {
+  const env = board();
+  const deal = cleanOpenDeal(), region = regionNames[deal.region_id];
+  const before = reportCells(env);
+  typeInto(env, region, findDeal(env, region, deal.deal_id)._row, "Close probability (%)",
+    deal.close_probability === "90" ? 10 : 90);
+  typeInto(env, region, findDeal(env, region, deal.deal_id)._row, "Other amount", 1234);
+  env.api.onRowsChanged({ source: env.ss, changeType: "REMOVE_ROW" });
+  typeInto(env, "All Deals", 3, "Note", "hello");
+  assert.strictEqual(reportCells(env), before);
+  assert.ok(!bannerNote(env).includes("report"), bannerNote(env));
+});
+
+test("Refresh now repairs report formulas and headings that were typed over or deleted", () => {
+  const env = board();
+  const good = reportCells(env);
+  env.tab("Closed Won").set(3, 1, "oops");
+  env.tab("Closed Won").set(40, 3, "typed in the way");
+  env.tab("Pipeline Summary").set(2, 1, "");
+  env.tab("Pipeline Summary").set(5, 3, 12);
+  env.tab("Renewals").set(3, 1, "");
+  env.tab("Delivery Tracker").set(3, 11, "x");
+  env.tab("Delivery Tracker").set(1, 7, 99);
+  env.tab("Admin Lists").set(4, columnNumber(env.tab("Admin Lists"), "Region (from Config)"), "wrong");
+  env.tab("Checks").set(14, 3, 454);
+  env.api.refreshBoard();
+  assert.strictEqual(reportCells(env), good);
+});
+
+test("a changed renewal window or status word in Config reaches the report formulas", () => {
+  const env = board();
+  setConfig(env, "renewal_window_days", "30");
+  assert.ok(formulaAt(env.tab("Renewals"), 3, 1).includes("DATE(2026,11,24)+30,"));
+  assert.ok(formulaAt(env.tab("Checks"), 16, 2).includes("DATE(2026,11,24)+30,"));
+  setConfig(env, "delivery_done", "Finished");
+  assert.ok(formulaAt(env.tab("Delivery Tracker"), 3, 11).includes('<>"Finished")'));
+});
+
+test("switching a region off takes its row out of the pipeline report", () => {
+  const env = board();
+  setConfig(env, "R06", "No", 3);
+  assert.deepStrictEqual(regionList(env), Object.values(regionNames).slice(0, 5));
+  assertPipeline(env, 5);
+});
+
+test("moving a master list column in Config moves the report formulas with it", () => {
+  const env = board();
+  const config = env.tab("Config");
+  let row = 1;
+  while (config.get(row, 1) !== "region_name") row++;
+  const first = [config.get(row, 1), config.get(row, 2)], second = [config.get(row + 1, 1), config.get(row + 1, 2)];
+  [second, first].forEach((pair, i) => pair.forEach((v, c) => config.set(row + i, c + 1, v)));
+  env.api.onEdit({ source: env.ss, range: config.getRange(row, 1, 2, 2) });
+  assert.strictEqual(env.tab("All Deals").get(2, 2), "Owner");
+  assertPipeline(env, 6);
+  assert.deepStrictEqual(masterHeadingsIn(env, formulaAt(env.tab("Closed Won"), 3, 1)).slice(0, 3),
+    ["Deal ID", "Region", "Owner"]);
+});
+
+test("a problem on a report tab does not stop the master list from updating", () => {
+  const env = board();
+  env.tab("Delivery Tracker").set(2, 3, "Ends");
+  const deal = cleanOpenDeal(), region = regionNames[deal.region_id];
+  env.tab(region).set(findDeal(env, region, deal.deal_id)._row,
+    columnNumber(env.tab(region), "Invoice number"), "INV-Y");
+  env.clock.now = "2026-12-02 08:00";
+  const message = env.api.refreshBoard();
+  assert.ok(String(env.tab("All Deals").get(1, 1)).includes("Last updated 2026-12-02 08:00"));
+  assert.strictEqual(master(env).filter(r => r["Deal ID"] === deal.deal_id)[0]["Invoice number"], "INV-Y");
+  assert.ok(env.ss.toasts.some(t => /report tabs were not: .*contract_end_date/.test(t)), env.ss.toasts.join(" | "));
+  const failed = records(env.tab("Checks")).slice(9);
+  assert.deepStrictEqual(failed.map(r => [r.Check, r.Result]), [["The report tabs could be built", "FAIL"]]);
 });
 
 // ---------------------------------------------------------------------------

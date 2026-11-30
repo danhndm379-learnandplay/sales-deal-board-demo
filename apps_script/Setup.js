@@ -66,10 +66,10 @@ function setupDemo() {
   if (problems.length > 0) throw new Error("The new Config tab has problems:\n- " + problems.join("\n- "));
 
   // build the combined list straight away, so the Sheet is complete after one run.
-  // This also puts the formulas on the region tabs (see Formulas.js).
+  // This also puts the formulas on the region tabs (Formulas.js) and the report tabs (Reports.js).
   const cfg = readConfig_(ss);
   ss.setSpreadsheetTimeZone(cfg.layout.time_zone);
-  const boardMessage = refreshBoard_(ss, null, true);
+  const boardMessage = refreshBoard_(ss, null, true, true);
   applyLook_(ss, cfg);
 
   ss.setActiveSheet(ss.getSheetByName(CONFIG_TAB_NAME));
@@ -209,6 +209,17 @@ function buildTabPlan_(tables, L) {
     plan.push({
       name: tabName(role), rowCount: 0,
       write: sheet => writeDataTab_(sheet, L, STARTER.placeholderHeaders[role], [], {})
+    });
+  });
+
+  // report tabs: only the banner here. Reports.js writes their headings and formulas.
+  STARTER.reportTabs.forEach(role => {
+    plan.push({
+      name: tabName(role), rowCount: 0, skipRowCheck: true,
+      write: sheet => {
+        sheet.getRange(L.bannerRow, 1).setValue(L.bannerText);
+        sheet.getRange(L.bannerRow, 1).setFontWeight("bold").setFontColor("#5f6368");
+      }
     });
   });
 

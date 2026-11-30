@@ -3,7 +3,8 @@
  *
  * What this file does: reads every active region tab and the supporting tabs, asks
  * Engine.js to build the board, then rewrites the master list, Issues and Checks tabs.
- * It also keeps the region tab formulas in place (see Formulas.js).
+ * It also keeps the region tab formulas in place (see Formulas.js). The report tabs get their
+ * formulas only at setup, at Refresh now and after a Config edit (see Reports.js).
  * Why: it rebuilds from the source tabs every time, so nothing can be counted twice
  * and a mistake fixes itself on the next update. It works the whole list out again,
  * but writes only the rows that differ, because writing to a Sheet is slow.
@@ -32,7 +33,7 @@ function withLock_(ss, work) {
 function refreshBoard() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   // the button rewrites everything, so it also repairs a damaged list
-  withLock_(ss, () => ss.toast(refreshBoard_(ss, null, true), "Deal Board", 6));
+  withLock_(ss, () => ss.toast(refreshBoard_(ss, null, true, true), "Deal Board", 6));
 }
 
 /**
@@ -41,8 +42,10 @@ function refreshBoard() {
  * Why: a reader must never mistake an out-of-date list for a current one.
  * watch = a stopwatch already running, when work was done before this (see newStopwatch_).
  * rewriteAll = true rewrites every output row, even those that look unchanged.
+ * rebuildReports = true also puts the report formulas and report checks in place again.
+ * A normal deal edit leaves them alone, because they calculate by themselves.
  */
-function refreshBoard_(ss, watch, rewriteAll) {
+function refreshBoard_(ss, watch, rewriteAll, rebuildReports) {
   const timer = watch || newStopwatch_();
   try {
     const cfg = assertConfigOk_(ss);
@@ -55,21 +58,38 @@ function refreshBoard_(ss, watch, rewriteAll) {
     timer.lap("Working out the list");
 
     const listRows = writeMaster_(ss, cfg, board, rewriteAll);
-    timer.lap("Writing the master list (" + listRows + " rows rewritten)");
-    const otherRows = writeBody_(ss.getSheetByName(cfg.tabs.issues), cfg, 6, board.issues.map(i =>
-      [safeText_(i.deal_id), i.region_name, i.type, safeText_(i.found), i.action, i.message]), rewriteAll)
-      + writeBody_(ss.getSheetByName(cfg.tabs.checks), cfg, 4, checks, rewriteAll);
-    timer.lap("Writing the issue and check lists (" + otherRows + " rows rewritten)");
+    timer.lap("Writing the master list (" + rowsRewritten_(listRows) + ")");
+
+    let reports = null;
+    if (rebuildReports) {
+      reports = placeReports_(ss, cfg, Number(cfg.layout.first_data_row) + checks.length);
+      timer.lap("Placing the report formulas");
+    }
+    const issueRows = writeBody_(ss.getSheetByName(cfg.tabs.issues), cfg, 6, board.issues.map(i =>
+      [safeText_(i.deal_id), i.region_name, i.type, safeText_(i.found), i.action, i.message]), rewriteAll);
+    // the report checks sit under the script's own checks. A normal update does not read
+    // or write their rows, so it does not have to wait for them to be calculated.
+    const checkRows = writeBody_(ss.getSheetByName(cfg.tabs.checks), cfg, 4,
+      reports ? checks.concat(reports.checks) : checks, rewriteAll, { keepRowsBelow: !reports });
+    timer.lap("Writing the issue and check lists (" + rowsRewritten_(issueRows + checkRows) + ")");
 
     setMasterBanner_(ss, cfg, "Last updated " + timeStamp_(ss) + " (update took " + timer.total() + " s)");
     ss.getSheetByName(cfg.tabs.master).getRange(Number(cfg.layout.banner_row), 1)
       .setNote("Time taken by the last update:\n" + timer.report());
+    if (reports && reports.error) {
+      ss.toast("The list was updated, but the report tabs were not: " + reports.error, "Deal Board", 15);
+    }
     return "Updated: " + board.rows.length + " deals, " + board.removedCount + " repeats left out, " +
-      checks.filter(c => c[3] === "PASS").length + " of " + checks.length + " checks passed.";
+      checks.filter(c => c[3] === "PASS").length + " of " + checks.length + " list checks passed.";
   } catch (error) {
     markNotUpdated_(ss, String(error.message || error).split("\n")[0]);
     throw error;
   }
+}
+
+/** "1 row rewritten" or "4 rows rewritten", for the timing note. */
+function rowsRewritten_(count) {
+  return count + (count === 1 ? " row" : " rows") + " rewritten";
 }
 
 /**
@@ -261,15 +281,19 @@ function rowBlocks_(rows) {
  * Make the data rows of an output tab match the wanted rows, keeping its banner,
  * headers and formats. Only rows that differ are written, unless rewriteAll is true.
  * Returns how many rows differed (or all of them).
+ * options.startColumn = the first column of the block (1 when left out).
+ * options.keepRowsBelow = true leaves any rows under the wanted ones as they are.
  */
-function writeBody_(sheet, cfg, nCols, rows, rewriteAll) {
+function writeBody_(sheet, cfg, nCols, rows, rewriteAll, options) {
+  const startColumn = (options && options.startColumn) || 1;
   const firstRow = Number(cfg.layout.first_data_row);
   const needed = firstRow - 1 + rows.length;
   if (needed > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), needed - sheet.getMaxRows());
   // old rows below the new end must be emptied too
-  const height = Math.max(sheet.getLastRow() - firstRow + 1, rows.length);
+  const height = options && options.keepRowsBelow ? rows.length
+    : Math.max(sheet.getLastRow() - firstRow + 1, rows.length);
   if (height <= 0) return 0;
-  const range = sheet.getRange(firstRow, 1, height, nCols);
+  const range = sheet.getRange(firstRow, startColumn, height, nCols);
   const values = range.getValues(), formulas = range.getFormulas();
   const blank = new Array(nCols).fill("");
   const wantedRow = i => rows[i] || blank;
@@ -280,7 +304,7 @@ function writeBody_(sheet, cfg, nCols, rows, rewriteAll) {
   rowBlocks_(changed).forEach(block => {
     const part = [];
     for (let i = block[0]; i <= block[1]; i++) part.push(wantedRow(i));
-    sheet.getRange(firstRow + block[0], 1, part.length, nCols).setValues(part);
+    sheet.getRange(firstRow + block[0], startColumn, part.length, nCols).setValues(part);
   });
   return changed.length;
 }

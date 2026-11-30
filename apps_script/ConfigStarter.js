@@ -47,6 +47,7 @@ const STARTER = {
     ["sales_by_product", "Sales by Product", "Product by salesperson"],
     ["contacts", "Contacts", "Made-up customer contacts"],
     ["spend_history", "Spend History", "Made-up yearly spend before the board started"],
+    ["account_summary", "Account Summary", "Every firm on one tab, with white space"],
     ["account_view", "Account View", "One chosen firm"],
     ["hierarchy", "Hierarchy", "Parent firms and subsidiaries"],
     ["last_week", "Last Week", "Saved copy of last week's deals"],
@@ -61,7 +62,7 @@ const STARTER = {
     "regions",
     "master", "closed_won", "pipeline_summary", "renewals",
     "monthly_leaderboard", "new_client_ranking", "targets", "delivery_tracker",
-    "accounts", "contacts", "spend_history", "account_view", "hierarchy",
+    "accounts", "contacts", "spend_history", "account_summary", "account_view", "hierarchy",
     "last_week", "calling_codes", "lead_routing",
     "salespeople", "name_map", "notes", "issues", "checks", "answer_key"
   ],
@@ -82,11 +83,13 @@ const STARTER = {
     ["calling_codes", "calling_codes", ["calling_code"], []]
   ],
 
+  // Report tabs. Setup writes only the banner here; Reports.js then adds the headings and formulas.
+  reportTabs: ["pipeline_summary", "closed_won", "renewals"],
+
   // Tabs that a later step builds. For now they hold only the banner and one line.
   laterTabs: [
-    "start_here", "pipeline_summary", "closed_won", "renewals", "monthly_results",
-    "monthly_leaderboard", "new_client_ranking", "sales_by_product",
-    "account_view", "hierarchy", "weekly_comparison"
+    "start_here", "monthly_results", "monthly_leaderboard", "new_client_ranking", "sales_by_product",
+    "account_summary", "account_view", "hierarchy", "weekly_comparison"
   ],
   laterTabText: "Built in a later step",
 
@@ -170,7 +173,13 @@ const STARTER = {
     ["billing_paid", "Paid", "Billing status: paid"],
     ["billing_overdue", "Overdue", "Billing status: payment is late"],
     ["likely_probability", "50", "The totals line on a region tab splits open deals at this close probability"],
-    ["amount_error_text", "Check amounts", "Shown instead of a deal value when an amount is not a number of zero or more"]
+    ["amount_error_text", "Check amounts", "Shown instead of a deal value when an amount is not a number of zero or more"],
+    ["renewal_window_days", "90", "A contract that ends within this many days of the demo's today is a renewal"],
+    ["delivery_done", "Done", "Delivery status word for a finished job"],
+    ["delivery_overdue_text", "Overdue", "Shown when a job is past its due date and not finished"],
+    ["lead_code_digits", "5", "Lead routing: how many digits at the start of a phone number make the calling code"],
+    ["lead_routed_text", "Routed", "Lead routing: the result when the calling code is found"],
+    ["lead_review_text", "Needs review", "Lead routing: the result when a person must check the lead"]
   ],
 
   // [Sorting]: how All Deals is ordered (1 = first)
@@ -214,7 +223,7 @@ const STARTER = {
     ["colour_admin", "#8A5A2B", "Tab and heading colour: admin"],
     ["tabs_admin", "admin_lists,products,salespeople,delivery_tracker", "The admin tabs"],
     ["colour_customers", "#3B6E22", "Tab and heading colour: customers"],
-    ["tabs_customers", "accounts,contacts,spend_history,account_view,hierarchy", "The customer tabs"],
+    ["tabs_customers", "accounts,contacts,spend_history,account_summary,account_view,hierarchy", "The customer tabs"],
     ["colour_history", "#455A64", "Tab and heading colour: history"],
     ["tabs_history", "last_week", "The history tabs"],
     ["colour_routing", "#8E2457", "Tab and heading colour: lead routing"],

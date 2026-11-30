@@ -24,7 +24,9 @@ const { evaluate } = require("./mock_formulas.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const SCRIPT_FILES = ["ConfigStarter.js", "Config.js", "SetupData.js", "Setup.js", "Menu.js",
-  "Engine.js", "Refresh.js", "Triggers.js", "Format.js", "Formulas.js"];
+  "Engine.js", "Refresh.js", "Triggers.js", "Format.js", "Formulas.js", "Reports.js"];
+// the starts of the formulas the script writes together with other values (the report checks)
+const SCRIPT_FORMULA = /^=(COUNTIFS?\(|SUMIFS\(|SUM\(|SUMPRODUCT\(|IF\(B\d+=C\d+,|'[^']+'!|[A-Za-z_]+!)/;
 
 // ---------------------------------------------------------------------------
 // The pretend Google Sheet
@@ -181,7 +183,12 @@ class MockSheet {
   set(r, c, value) {
     let v = value;
     const isText = this.formats.get(`${r},${c}`) === "@";
-    // Google reads text that starts with = or + as a formula. Only the script's own links may do that.
+    // Google reads text that starts with = or + as a formula. Only the script's own links
+    // and report formulas may do that.
+    if (typeof v === "string" && SCRIPT_FORMULA.test(v) && !isText) {
+      this.setFormulaAt(r, c, v);
+      return;
+    }
     if (typeof v === "string" && /^[=+]/.test(v) && !v.startsWith('=HYPERLINK("#gid=') && !isText) {
       throw new Error("text would be read as a formula: " + v.slice(0, 30));
     }
@@ -324,12 +331,11 @@ const EXPECTED_ORDER = ["Start Here", "Config", "Admin Lists", "Products", "Sale
   "Monthly Results"].concat(regions.map(r => r[1]), [
   "All Deals", "Closed Won", "Pipeline Summary", "Renewals",
   "Monthly Leaderboard", "New Client Ranking", "Targets", "Delivery Tracker",
-  "Accounts", "Contacts", "Spend History", "Account View", "Hierarchy",
+  "Accounts", "Contacts", "Spend History", "Account Summary", "Account View", "Hierarchy",
   "Last Week", "Calling Codes", "Lead Routing",
   "Salespeople", "Name Map", "Notes", "Issues", "Checks", "Answer Key"]);
-const LATER_TABS = ["Start Here", "Pipeline Summary", "Closed Won", "Renewals", "Monthly Results",
-  "Monthly Leaderboard", "New Client Ranking", "Sales by Product", "Account View", "Hierarchy",
-  "Weekly Comparison"];
+const LATER_TABS = ["Start Here", "Monthly Results", "Monthly Leaderboard", "New Client Ranking", "Sales by Product",
+  "Account Summary", "Account View", "Hierarchy", "Weekly Comparison"];
 
 /** Rows of a tab below the header row, as arrays. */
 function dataRows(sheet, headerRow = 2) {
@@ -348,12 +354,12 @@ function dataRows(sheet, headerRow = 2) {
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 
-test("first run builds 35 tabs in the right order and removes the blank Sheet1", () => {
+test("first run builds 36 tabs in the right order and removes the blank Sheet1", () => {
   const { ss, api, alerts } = makeEnv();
   api.setupDemo();
   assert.deepStrictEqual(ss.getSheets().map(s => s.name), EXPECTED_ORDER);
-  assert.strictEqual(EXPECTED_ORDER.length, 35);
-  assert.strictEqual(new Set(EXPECTED_ORDER).size, 35);
+  assert.strictEqual(EXPECTED_ORDER.length, 36);
+  assert.strictEqual(new Set(EXPECTED_ORDER).size, 36);
   assert.strictEqual(alerts.length, 0, "a first run must not ask anything");
 });
 
@@ -481,14 +487,17 @@ test("Lead Routing holds the 6 test leads, and the expected answers stay out of 
     assert.strictEqual(row[0], leads[i].lead_id);
     assert.deepStrictEqual(JSON.parse(row[1]), leads[i]);
   });
-  const everything = ss.snapshot();
-  assert.ok(everything.indexOf("Needs review") === -1 && everything.indexOf("expected_result") === -1);
+  assert.ok(ss.snapshot().indexOf("expected_result") === -1);
+  assert.strictEqual(ss.getSheetByName("Lead Routing").getLastColumn(), 2, "no result columns yet");
+  // the result word is a setting on Config; no other tab may hold it before routing is built
+  ss.getSheets().filter(s => s.name !== "Config").forEach(s =>
+    assert.ok(![...s.cells.values()].includes("Needs review"), s.name));
 });
 
 test("tabs built in a later step hold only the banner and one line", () => {
   const { ss, api } = makeEnv();
   api.setupDemo();
-  assert.strictEqual(LATER_TABS.length, 11);
+  assert.strictEqual(LATER_TABS.length, 9);
   LATER_TABS.forEach(tab => {
     const sheet = ss.getSheetByName(tab);
     assert.strictEqual(sheet.getLastRow(), 2, tab);
@@ -497,7 +506,7 @@ test("tabs built in a later step hold only the banner and one line", () => {
   });
 });
 
-test("an old 15-tab Sheet is upgraded to 35 tabs after one question", () => {
+test("an old 15-tab Sheet is upgraded to 36 tabs after one question", () => {
   const old = ["Config"].concat(regions.map(r => r[1]),
     ["All Deals", "Accounts", "Name Map", "Salespeople", "Notes", "Issues", "Answer Key", "Checks"]);
   const { ss, api, alerts } = makeEnv(old);
@@ -625,11 +634,13 @@ test("SetupData.js matches the CSV files (row counts and fingerprints)", () => {
 });
 
 test("no region or tab name is written inside the engine code", () => {
-  ["Setup.js", "Config.js", "Menu.js", "Engine.js", "Refresh.js", "Triggers.js", "Format.js", "Formulas.js"].forEach(file => {
+  ["Setup.js", "Config.js", "Menu.js", "Engine.js", "Refresh.js", "Triggers.js", "Format.js", "Formulas.js",
+    "Reports.js"].forEach(file => {
     const code = fs.readFileSync(path.join(ROOT, "apps_script", file), "utf8");
     regions.forEach(r => assert.ok(code.indexOf(r[1]) === -1, `${file} must not contain the region name ${r[1]}`));
     ["All Deals", "Name Map", "Answer Key", "Delivery Tracker", "Lead Routing", "Calling Codes",
-      "Spend History", "Last Week", "Start Here"].forEach(name => assert.ok(code.indexOf(name) === -1, `${file} must not contain '${name}'`));
+      "Spend History", "Last Week", "Start Here", "Pipeline Summary", "Closed Won", "Account Summary"]
+      .forEach(name => assert.ok(code.indexOf(name) === -1, `${file} must not contain '${name}'`));
   });
 });
 

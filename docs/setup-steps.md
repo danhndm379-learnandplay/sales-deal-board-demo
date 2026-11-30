@@ -6,8 +6,10 @@ Pushing to GitHub does **not** change a Google Sheet. The Sheet changes only aft
 
 ## 1. Put the script files in the Sheet
 
-The 11 files in the `apps_script` folder:
-`appsscript.json`, `ConfigStarter.js`, `Config.js`, `SetupData.js`, `Setup.js`, `Menu.js`, `Engine.js`, `Refresh.js`, `Triggers.js`, `Format.js`, `Formulas.js`.
+The 12 files in the `apps_script` folder:
+`appsscript.json`, `ConfigStarter.js`, `Config.js`, `SetupData.js`, `Setup.js`, `Menu.js`, `Engine.js`, `Refresh.js`, `Triggers.js`, `Format.js`, `Formulas.js`, `Reports.js`.
+
+If the Sheet was set up with an older version, run `setupDemo` right after loading the new files. Until then, an edit shows `NOT UPDATED`, because the `Config` tab lacks the new settings.
 
 They can be sent with `clasp` (Google's command-line tool), or pasted by hand:
 
@@ -21,27 +23,39 @@ They can be sent with `clasp` (Google's command-line tool), or pasted by hand:
 2. In the script editor choose **`setupDemo`** in the function list and click **Run**.
 3. The first time, Google asks for permission. Click **Review permissions** and choose your account. If you see "Google hasn't verified this app", click **Advanced**, then **Go to (project name)**, then **Allow**. The script only works on this one Sheet.
 4. If tabs already exist, a question appears on the Sheet's browser tab. Click **Yes**.
-5. Wait about a minute. A message says: "Setup complete: 35 tabs, 906 deals in 6 region tabs."
+5. Wait about a minute. A message says: "Setup complete: 36 tabs, 906 deals in 6 region tabs."
 
 ## 3. What you should see
 
-35 tabs. The main ones:
+36 tabs. The main ones:
 
 | Tab | What it holds after setup |
 |---|---|
 | Six region tabs, together | 906 deals |
 | `All Deals` | 900 deals (6 repeats left out), highest close probability first, a link on every row. The banner says "Last updated" |
 | `Issues` | 41 problems, the same as `Answer Key` |
-| `Checks` | 9 checks, all PASS |
+| `Checks` | 15 checks, all PASS: 9 worked out by the script, then 6 report checks worked out by formulas |
 | `Notes` | empty until you type a note |
-| `Admin Lists` | the choices behind the drop-down lists, one column per list |
-| 11 report tabs | the line "Built in a later step" |
+| `Admin Lists` | the choices behind the drop-down lists, one column per list, then the region list copied from `Config` |
+| `Pipeline Summary` | 6 region rows and a total: 138 open deals, value 2,668,000, value x probability 1,400,960 |
+| `Closed Won` | 454 won deals, newest close date first |
+| `Renewals` | 84 contracts that end within 90 days of the demo's today |
+| `Delivery Tracker` | calculated columns beside the typed ones, 33 overdue jobs, and 4 won deals that have no row yet. The top line counts: Done 395, In progress 30, Not started 25 |
+| 9 tabs for later steps | the line "Built in a later step" |
 
 Other data rows: `Last Week` 892, `Targets` 216, `Spend History` 183, `Delivery Tracker` 450, `Contacts` 126, `Name Map` 68, `Accounts` 61, `Salespeople` 18, `Calling Codes` 12.
 
 A **formula** is a calculation typed in a cell. On each region tab, `Deal value (calculated)` is a formula on every deal row and on 25 empty rows below. The top line of each region tab shows three formula totals: `Won`, `Open 50%+` and `Open <50%`. These totals add every row on that tab, including a repeated deal that `All Deals` leaves out, so the six tabs can add up to more than `All Deals`.
 
 Tabs are coloured by group. On region tabs and `All Deals`, status, close probability and billing status are colour-coded. On region tabs a red Deal ID means the deal is listed on `Issues`. A few account names show a small red corner: these are the names typed differently on purpose.
+
+### How the report tabs work
+
+The numbers on the report tabs are formulas that read `All Deals`, so they follow it without the script. The script writes the formulas at setup, on **Deal Board > Refresh now** and after an edit on `Config`. A normal deal edit does not touch them.
+
+- Some formulas fill many cells from one cell. If something is typed in the cells such a formula needs, it shows `#REF!`. Delete what was typed, or choose **Refresh now**.
+- On `Delivery Tracker`, type only in the first six columns.
+- Reports by region read the region list at the right end of `Admin Lists`. Change regions on `Config`, not there. If you delete a region's row on `Config`, choose **Refresh now**.
 
 ## 4. Try the drop-down lists and totals
 
@@ -66,9 +80,10 @@ After you edit deals, two checks about planted problems may show FAIL. That is e
 ## 6. What to send back
 
 1. A screenshot of the `Checks` tab after setup.
-2. The time shown at the end of the `All Deals` top line after you change an amount.
-3. Whether each of the steps in parts 4 and 5 worked.
-4. Any red error message, copied as text.
+2. The update time. Change the same amount three times, and each time copy the note on the top cell of `All Deals`. We use the middle of the three times, because Google's speed varies.
+3. How long it takes from pressing Enter on an open deal's amount until the total on `Pipeline Summary` changes.
+4. Whether each of the steps in parts 4 and 5 worked.
+5. Any red error message, copied as text.
 
 ## If something goes wrong
 
@@ -78,6 +93,8 @@ After you edit deals, two checks about planted problems may show FAIL. That is e
 - **"Config tab problems" or a missing tab:** check that all the files are the new versions, then run `setupDemo`.
 - **No Deal Board menu:** reload the Sheet's browser tab.
 - **A deal value or total shows an old or typed number:** choose **Deal Board > Refresh now**. It puts the formulas back.
+- **A report tab shows `#REF!`, a blank or a typed number:** choose **Deal Board > Refresh now**.
+- **A report check shows FAIL:** the report does not agree with `All Deals`. Choose **Refresh now**. If it still fails, send a screenshot. A message "The list was updated, but the report tabs were not" says what to fix.
 - **Changed a colour or limit on `Config`:** choose **Deal Board > Apply colours and drop-downs**.
 
 ## Limits
