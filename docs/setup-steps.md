@@ -53,13 +53,13 @@ Tabs are coloured by group. On region tabs and `All Deals`, status, close probab
 
 ## 5. Try the live updating
 
-1. **Change a probability.** On a region tab, change an open deal's `Close probability (%)` to 90. The region tab re-sorts, and `All Deals` shows the new value and position. The `All Deals` top line ends with how long the script took, for example `(update took 6.2 s)`. Google can add a short wait before the script starts.
+1. **Change a probability.** On a region tab, change an open deal's `Close probability (%)` to 90. The region tab re-sorts, and `All Deals` shows the new value and position. The `All Deals` top line ends with how long the script took, for example `(update took 6.2 s)`. Google can add a short wait before the script starts. Point at that top cell to see a note with the time taken by each part, and how many rows were rewritten.
 2. **Open the source.** On `All Deals`, click **Open row**. It jumps to that deal on its region tab.
 3. **Type a note** in the `Note` column of `All Deals`. A message says it was saved. Check the `Notes` tab.
 4. **Move that deal.** Change its probability on the region tab. The note moves with the deal.
 5. **Enter a deal twice.** Copy a deal row to the bottom of its region tab and give it a new Deal ID. `All Deals` does not count it, and `Issues` lists it as a repeat.
 6. **Deleted rows (switch on once).** Choose **Deal Board > Also update after rows are deleted**, allow the permission, then delete the copy you made.
-7. **If something looks out of date,** choose **Deal Board > Refresh now**.
+7. **If something looks out of date,** choose **Deal Board > Refresh now**. A normal update writes only the rows that differ. **Refresh now** writes every row again, so it takes longer.
 
 After you edit deals, two checks about planted problems may show FAIL. That is expected: they compare with the demo data as first loaded. Run `setupDemo` again to reset the demo.
 

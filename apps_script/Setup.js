@@ -69,7 +69,7 @@ function setupDemo() {
   // This also puts the formulas on the region tabs (see Formulas.js).
   const cfg = readConfig_(ss);
   ss.setSpreadsheetTimeZone(cfg.layout.time_zone);
-  const boardMessage = refreshBoard_(ss);
+  const boardMessage = refreshBoard_(ss, null, true);
   applyLook_(ss, cfg);
 
   ss.setActiveSheet(ss.getSheetByName(CONFIG_TAB_NAME));

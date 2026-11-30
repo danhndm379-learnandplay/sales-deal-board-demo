@@ -5,7 +5,8 @@
  * Engine.js to build the board, then rewrites the master list, Issues and Checks tabs.
  * It also keeps the region tab formulas in place (see Formulas.js).
  * Why: it rebuilds from the source tabs every time, so nothing can be counted twice
- * and a mistake fixes itself on the next update.
+ * and a mistake fixes itself on the next update. It works the whole list out again,
+ * but writes only the rows that differ, because writing to a Sheet is slow.
  */
 
 const LOCK_WAIT_MS = 25000;   // how long to wait if another update is still running
@@ -30,37 +31,66 @@ function withLock_(ss, work) {
 /** Menu button: update the board now. */
 function refreshBoard() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  withLock_(ss, () => ss.toast(refreshBoard_(ss), "Deal Board", 6));
+  // the button rewrites everything, so it also repairs a damaged list
+  withLock_(ss, () => ss.toast(refreshBoard_(ss, null, true), "Deal Board", 6));
 }
 
 /**
  * Update the master list, Issues and Checks. Returns a short message.
  * If anything goes wrong, the last good list stays and the banner says it was not updated.
  * Why: a reader must never mistake an out-of-date list for a current one.
- * startedAt = when the work began, so the banner can say how long the update took.
+ * watch = a stopwatch already running, when work was done before this (see newStopwatch_).
+ * rewriteAll = true rewrites every output row, even those that look unchanged.
  */
-function refreshBoard_(ss, startedAt) {
-  const started = startedAt || Date.now();
+function refreshBoard_(ss, watch, rewriteAll) {
+  const timer = watch || newStopwatch_();
   try {
     const cfg = assertConfigOk_(ss);
+    timer.lap("Checking the settings");
     const input = readBoardInput_(ss, cfg);
+    const answerKey = readAnswerKey_(ss, cfg);
+    timer.lap("Reading the tabs");
     const board = buildBoard_(input);
-    const checks = runBoardChecks_(board, cfg.sort, readAnswerKey_(ss, cfg));
+    const checks = runBoardChecks_(board, cfg.sort, answerKey);
+    timer.lap("Working out the list");
 
-    writeMaster_(ss, cfg, board);
-    writeBody_(ss.getSheetByName(cfg.tabs.issues), cfg, 6, board.issues.map(i =>
-      [safeText_(i.deal_id), i.region_name, i.type, safeText_(i.found), i.action, i.message]));
-    writeBody_(ss.getSheetByName(cfg.tabs.checks), cfg, 4, checks);
+    const listRows = writeMaster_(ss, cfg, board, rewriteAll);
+    timer.lap("Writing the master list (" + listRows + " rows rewritten)");
+    const otherRows = writeBody_(ss.getSheetByName(cfg.tabs.issues), cfg, 6, board.issues.map(i =>
+      [safeText_(i.deal_id), i.region_name, i.type, safeText_(i.found), i.action, i.message]), rewriteAll)
+      + writeBody_(ss.getSheetByName(cfg.tabs.checks), cfg, 4, checks, rewriteAll);
+    timer.lap("Writing the issue and check lists (" + otherRows + " rows rewritten)");
 
-    SpreadsheetApp.flush();   // send the waiting changes first, so the time includes them
-    const seconds = ((Date.now() - started) / 1000).toFixed(1);
-    setMasterBanner_(ss, cfg, "Last updated " + timeStamp_(ss) + " (update took " + seconds + " s)");
+    setMasterBanner_(ss, cfg, "Last updated " + timeStamp_(ss) + " (update took " + timer.total() + " s)");
+    ss.getSheetByName(cfg.tabs.master).getRange(Number(cfg.layout.banner_row), 1)
+      .setNote("Time taken by the last update:\n" + timer.report());
     return "Updated: " + board.rows.length + " deals, " + board.removedCount + " repeats left out, " +
       checks.filter(c => c[3] === "PASS").length + " of " + checks.length + " checks passed.";
   } catch (error) {
     markNotUpdated_(ss, String(error.message || error).split("\n")[0]);
     throw error;
   }
+}
+
+/**
+ * A stopwatch for one update: each lap records how long one part took.
+ * Why: to make updates faster, we must first see which part is slow.
+ */
+function newStopwatch_() {
+  const start = Date.now();
+  let last = start;
+  const laps = [];
+  const seconds = milliseconds => (milliseconds / 1000).toFixed(1);
+  return {
+    lap: name => {
+      SpreadsheetApp.flush();   // send the waiting changes first, so this part includes them
+      const now = Date.now();
+      laps.push(name + ": " + seconds(now - last) + " s");
+      last = now;
+    },
+    total: () => seconds(last - start),
+    report: () => laps.join("\n")
+  };
 }
 
 /** The current date and time in the Sheet's time zone. */
@@ -203,20 +233,63 @@ function safeText_(value) {
   return /^[=+\-@']/.test(text) ? "'" + text : text;
 }
 
-/** Replace the data rows of an output tab, keeping its banner, headers and formats. */
-function writeBody_(sheet, cfg, nCols, rows) {
+/** True when a cell already holds what we want to write there. */
+function sameCell_(value, formula, wanted) {
+  if (typeof wanted === "string" && wanted.charAt(0) === "=") return formula === wanted;
+  if (formula !== "") return false;
+  if (typeof wanted === "number") return value === wanted;
+  // a leading apostrophe only means "keep as text"; the cell does not show it
+  const text = typeof wanted === "string" && wanted.charAt(0) === "'" ? wanted.slice(1) : wanted;
+  return String(value) === String(text);
+}
+
+/**
+ * Join row numbers (in order) into blocks [first, last], so rows that are close are
+ * written together. When there would be many blocks, one big block is quicker.
+ */
+function rowBlocks_(rows) {
+  const blocks = [];
+  rows.forEach(row => {
+    const current = blocks[blocks.length - 1];
+    if (current && row - current[1] <= 3) current[1] = row;
+    else blocks.push([row, row]);
+  });
+  return blocks.length > 20 ? [[rows[0], rows[rows.length - 1]]] : blocks;
+}
+
+/**
+ * Make the data rows of an output tab match the wanted rows, keeping its banner,
+ * headers and formats. Only rows that differ are written, unless rewriteAll is true.
+ * Returns how many rows differed (or all of them).
+ */
+function writeBody_(sheet, cfg, nCols, rows, rewriteAll) {
   const firstRow = Number(cfg.layout.first_data_row);
   const needed = firstRow - 1 + rows.length;
   if (needed > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), needed - sheet.getMaxRows());
-  sheet.getRange(firstRow, 1, sheet.getMaxRows() - firstRow + 1, nCols).clearContent();
-  if (rows.length > 0) sheet.getRange(firstRow, 1, rows.length, nCols).setValues(rows);
+  // old rows below the new end must be emptied too
+  const height = Math.max(sheet.getLastRow() - firstRow + 1, rows.length);
+  if (height <= 0) return 0;
+  const range = sheet.getRange(firstRow, 1, height, nCols);
+  const values = range.getValues(), formulas = range.getFormulas();
+  const blank = new Array(nCols).fill("");
+  const wantedRow = i => rows[i] || blank;
+  const changed = [];
+  for (let i = 0; i < height; i++) {
+    if (rewriteAll || !wantedRow(i).every((w, c) => sameCell_(values[i][c], formulas[i][c], w))) changed.push(i);
+  }
+  rowBlocks_(changed).forEach(block => {
+    const part = [];
+    for (let i = block[0]; i <= block[1]; i++) part.push(wantedRow(i));
+    sheet.getRange(firstRow + block[0], 1, part.length, nCols).setValues(part);
+  });
+  return changed.length;
 }
 
 /**
  * Write the master list in the column order given in Config, with a link on each row
- * back to the exact row on its region tab.
+ * back to the exact row on its region tab. Returns how many rows were rewritten.
  */
-function writeMaster_(ss, cfg, board) {
+function writeMaster_(ss, cfg, board, rewriteAll) {
   const sheet = ss.getSheetByName(cfg.tabs.master);
   const columns = cfg.masterColumns;
   const firstRow = Number(cfg.layout.first_data_row);
@@ -234,13 +307,20 @@ function writeMaster_(ss, cfg, board) {
     return typedByPerson.indexOf(column.field) !== -1 ? safeText_(v) : v;
   }));
 
+  const headers = columns.map(c => c.header);
   const headerRange = sheet.getRange(Number(cfg.layout.header_row), 1, 1, columns.length);
-  headerRange.setValues([columns.map(c => c.header)]);
-  // dates stay as typed text; values get thousands separators
-  columns.forEach((column, i) => {
-    const body = sheet.getRange(firstRow, i + 1, Math.max(rows.length, 1), 1);
-    if (column.field === "created_date" || column.field === "expected_close_date") body.setNumberFormat("@");
-    if (money.indexOf(column.field) !== -1) body.setNumberFormat("#,##0");
-  });
-  writeBody_(sheet, cfg, columns.length, rows);
+  const newHeaders = headerRange.getValues()[0].join("\n") !== headers.join("\n");
+  if (newHeaders) headerRange.setValues([headers]);
+  // the number formats are needed only when the columns change or the list gets longer
+  const longer = rows.length > sheet.getLastRow() - firstRow + 1;
+  if (rewriteAll || newHeaders || longer) {
+    // dates stay as typed text; values get thousands separators
+    columns.forEach((column, i) => {
+      const body = sheet.getRange(firstRow, i + 1, Math.max(rows.length, 1), 1);
+      if (column.field === "created_date" || column.field === "expected_close_date") body.setNumberFormat("@");
+      if (money.indexOf(column.field) !== -1) body.setNumberFormat("#,##0");
+    });
+  }
+  // if the columns changed, every cell may have moved
+  return writeBody_(sheet, cfg, columns.length, rows, rewriteAll || newHeaders);
 }

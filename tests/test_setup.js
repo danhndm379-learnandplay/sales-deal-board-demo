@@ -46,6 +46,7 @@ class MockRange {
       throw new Error("The number of rows or columns in the data does not match the range.");
     }
     values.forEach((row, i) => row.forEach((v, j) => this.sheet.set(this.r + i, this.c + j, v)));
+    this.sheet.rowsWritten += this.nr;
     return this;
   }
   setNumberFormat(format) {
@@ -70,7 +71,9 @@ class MockRange {
   getFormulas() {
     return [...Array(this.nr).keys()].map(i => [...Array(this.nc).keys()].map(j => {
       const v = this.sheet.cells.get(`${this.r + i},${this.c + j}`);
-      return v && v.formula !== undefined ? v.formula : "";
+      if (v && v.formula !== undefined) return v.formula;
+      // the script's own links are formulas too (this pretend Sheet stores them as text)
+      return typeof v === "string" && v.startsWith('=HYPERLINK("#gid=') ? v : "";
     }));
   }
   clearContent() {
@@ -154,7 +157,7 @@ class MockSheet {
     this.name = name; this.cells = new Map(); this.formats = new Map();
     this.sheetId = nextSheetId++; this.maxRows = 1000;
     this.validations = []; this.bandings = []; this.rules = []; this.notes = {}; this.hidden = []; this.tabColor = null;
-    this.frozenRows = 0; this.widths = {}; this.formulaWrites = 0;
+    this.frozenRows = 0; this.widths = {}; this.formulaWrites = 0; this.rowsWritten = 0;
   }
   getName() { return this.name; }
   getSheetId() { return this.sheetId; }

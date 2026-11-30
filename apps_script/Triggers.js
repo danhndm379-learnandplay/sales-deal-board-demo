@@ -13,7 +13,7 @@
 /** Runs after every hand edit and decides what has to happen. */
 function onEdit(e) {
   if (!e || !e.range) return;
-  const started = Date.now();
+  const timer = newStopwatch_();
   const ss = e.source || SpreadsheetApp.getActiveSpreadsheet();
   const range = e.range;
   const name = range.getSheet().getName();
@@ -36,14 +36,15 @@ function onEdit(e) {
     if (!isRegion && !feedsTheBoard) return;
 
     if (isRegion && editTouchesProbability_(cfg, range)) sortRegionTab_(range.getSheet(), cfg);
-    tryRefresh_(ss, started);
+    timer.lap("Starting and sorting");
+    tryRefresh_(ss, timer);
   });
 }
 
 /** Update the board, and do not let a trigger end in an unexplained error. */
-function tryRefresh_(ss, startedAt) {
+function tryRefresh_(ss, watch, rewriteAll) {
   try {
-    refreshBoard_(ss, startedAt);
+    refreshBoard_(ss, watch, rewriteAll);
   } catch (error) {
     // refreshBoard_ has already marked the master list and shown the reason
     console.log(String(error.message || error));
@@ -109,7 +110,8 @@ function handleMasterEdit_(ss, cfg, range) {
   const onlyNotes = touchesNotes && range.getNumColumns() === 1;
   if (!onlyNotes) {
     ss.toast("This list is built from the region tabs. Change deals there; only notes are typed here.", "Deal Board", 8);
-    tryRefresh_(ss);
+    // someone changed the list itself, so write all of it again, formats included
+    tryRefresh_(ss, null, true);
   }
 }
 
@@ -119,7 +121,8 @@ function handleMasterEdit_(ss, cfg, range) {
  */
 function saveNotes_(ss, cfg, changes) {
   const table = readTab_(ss, cfg.tabs.notes, cfg);
-  let rows = table.rows.map(r => [String(r.values[0]), String(r.values[1]), String(r.values[2])]);
+  // the time is kept as the Sheet holds it; turning it into text would change how it looks
+  let rows = table.rows.map(r => [String(r.values[0]), String(r.values[1]), r.values[2]]);
   const stamp = timeStamp_(ss);
   changes.forEach(change => {
     const at = rows.map(r => r[0]).indexOf(change.id);
@@ -131,7 +134,7 @@ function saveNotes_(ss, cfg, changes) {
       rows[at] = [change.id, change.note, stamp];
     }
   });
-  writeBody_(table.sheet, cfg, 3, rows.map(r => r.map(safeText_)));
+  writeBody_(table.sheet, cfg, 3, rows.map(r => [safeText_(r[0]), safeText_(r[1]), r[2]]));
 }
 
 /** Runs after rows or columns are removed, once switched on from the menu. */

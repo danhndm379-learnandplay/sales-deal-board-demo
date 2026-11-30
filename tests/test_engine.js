@@ -560,11 +560,117 @@ test("a new split limit in Config changes the totals line, with no code change",
   assert.strictEqual(totalsLine(env, region)["Open 80%+"], want);
 });
 
-test("the banner says how long the update took", () => {
+/** A stopwatch that moves one second each time it is read. */
+const tickingClock = env => require("vm").runInContext("(() => { let t = 0; Date.now = () => (t += 1000); })()", env.context);
+const bannerNote = env => env.tab("All Deals").notes["1,1"];
+
+test("the banner says how long the update took, and its note times each part", () => {
   const env = board();
-  require("vm").runInContext("(() => { let t = 0; Date.now = () => (t += 6200) - 6200; })()", env.context);
+  tickingClock(env);
   env.api.refreshBoard();
-  assert.ok(String(env.tab("All Deals").get(1, 1)).endsWith("(update took 6.2 s)"), env.tab("All Deals").get(1, 1));
+  assert.ok(String(env.tab("All Deals").get(1, 1)).endsWith("(update took 5.0 s)"), env.tab("All Deals").get(1, 1));
+  assert.deepStrictEqual(bannerNote(env).split("\n"), ["Time taken by the last update:",
+    "Checking the settings: 1.0 s", "Reading the tabs: 1.0 s", "Working out the list: 1.0 s",
+    "Writing the master list (900 rows rewritten): 1.0 s",
+    "Writing the issue and check lists (50 rows rewritten): 1.0 s"]);
+});
+
+test("after a hand edit the timings start with the work done before the rebuild", () => {
+  const env = board();
+  const deal = cleanOpenDeal(), region = regionNames[deal.region_id];
+  tickingClock(env);
+  typeInto(env, region, findDeal(env, region, deal.deal_id)._row, "Invoice number", "INV-X");
+  assert.strictEqual(bannerNote(env).split("\n")[1], "Starting and sorting: 1.0 s");
+  assert.ok(String(env.tab("All Deals").get(1, 1)).endsWith("(update took 6.0 s)"));
+});
+
+const written = env => ["All Deals", "Issues", "Checks"].map(name => env.tab(name).rowsWritten);
+const since = (env, before) => written(env).map((n, i) => n - before[i]);
+
+test("an update with no change writes no list rows", () => {
+  const env = board();
+  const before = written(env);
+  env.api.onRowsChanged({ source: env.ss, changeType: "REMOVE_ROW" });
+  assert.deepStrictEqual(since(env, before), [0, 0, 0]);
+});
+
+test("changing one detail rewrites only that deal's row in the master list", () => {
+  const env = board();
+  const deal = cleanOpenDeal(), region = regionNames[deal.region_id];
+  const before = written(env);
+  typeInto(env, region, findDeal(env, region, deal.deal_id)._row, "Invoice number", "INV-X");
+  assert.deepStrictEqual(since(env, before), [1, 0, 0]);
+  assert.strictEqual(master(env).filter(r => r["Deal ID"] === deal.deal_id)[0]["Invoice number"], "INV-X");
+});
+
+/** Everything the three built lists show, without the banner rows. */
+const lists = env => JSON.stringify(["All Deals", "Issues", "Checks"].map(name => dataRows(env.tab(name))));
+
+test("writing only changed rows gives the same lists as writing everything again", () => {
+  const env = board();
+  const picked = deals.filter(d => d.status === "Open" && !planted.some(k => k.deal_id === d.deal_id));
+  const first = picked[0], second = picked[picked.length - 1];
+  const edit = (deal, header, value) => {
+    const region = regionNames[deal.region_id];
+    typeInto(env, region, findDeal(env, region, deal.deal_id)._row, header, value);
+  };
+  const same = step => {
+    const quick = lists(env);
+    env.api.refreshBoard();
+    assert.strictEqual(quick, lists(env), "the lists differ after: " + step);
+  };
+  const noteRow = master(env).filter(r => r["Deal ID"] === second.deal_id)[0]._row;
+  const noteColumn = columnNumber(env.tab("All Deals"), "Note");
+  env.tab("All Deals").cells.set(`${noteRow},${noteColumn}`, "=keep me");   // text typed as '=keep me
+  env.api.onEdit({ source: env.ss, range: env.tab("All Deals").getRange(noteRow, noteColumn) });
+  edit(first, "Other amount", 90000);
+  same("an amount that moves the deal up the list");
+  edit(second, "Close probability (%)", second.close_probability === "90" ? 10 : 90);
+  same("a probability change that re-sorts a region tab");
+  edit(first, "Account (as typed)", "Nobody Known");
+  same("an unknown name, which adds an issue");
+  edit(first, "Account (as typed)", first.account_name_typed);
+  same("the name put back, which removes the issue");
+
+  const region = regionNames[first.region_id], sheet = env.tab(region), count = master(env).length;
+  const row = findDeal(env, region, first.deal_id)._row, last = sheet.getLastRow();
+  for (let r = row; r <= last; r++) for (let c = 1; c <= 21; c++) {      // delete the row: rows below move up
+    const next = sheet.cells.get(`${r + 1},${c}`);
+    if (next === undefined) sheet.cells.delete(`${r},${c}`); else sheet.cells.set(`${r},${c}`, next);
+  }
+  env.api.onRowsChanged({ source: env.ss, changeType: "REMOVE_ROW" });
+  assert.strictEqual(master(env).length, count - 1, "no old row may be left at the bottom");
+  assert.strictEqual(env.tab("All Deals").getLastRow(), 2 + count - 1);
+  same("a deleted row, which makes the list shorter");
+  assert.strictEqual(master(env).filter(r => r["Deal ID"] === second.deal_id)[0]["Note"], "=keep me");
+});
+
+test("Refresh now writes every row again, so it repairs a damaged list", () => {
+  const env = board();
+  const before = written(env), good = lists(env);
+  env.tab("All Deals").set(5, columnNumber(env.tab("All Deals"), "Account"), "scribble");
+  env.api.refreshBoard();
+  assert.strictEqual(since(env, before)[0], 900);
+  assert.strictEqual(lists(env), good);
+});
+
+test("saving a note does not change the time of an older note", () => {
+  const env = board();
+  const rows = master(env);
+  typeInto(env, "All Deals", rows[0]._row, "Note", "first");
+  const notes = env.tab("Notes");
+  const held = new Date("2026-11-29T00:00:00Z");     // a Sheet turns a typed time into a real date
+  notes.cells.set("3,3", held);
+  typeInto(env, "All Deals", rows[1]._row, "Note", "second");
+  assert.strictEqual(notes.cells.get("3,3"), held);
+  assert.deepStrictEqual(records(notes).map(r => r["Note"]), ["first", "second"]);
+
+  // clearing the first note moves the second one up, so its row is written again
+  const later = new Date("2026-11-30T00:00:00Z");
+  notes.cells.set("4,3", later);
+  typeInto(env, "All Deals", rows[0]._row, "Note", "");
+  assert.deepStrictEqual(records(notes).map(r => r["Note"]), ["second"]);
+  assert.strictEqual(notes.cells.get("3,3"), later);
 });
 
 test("an add-on or billing entry that does not agree is flagged", () => {
