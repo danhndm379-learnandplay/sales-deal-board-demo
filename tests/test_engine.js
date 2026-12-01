@@ -124,9 +124,9 @@ test("the Issues tab lists exactly the planted problems, no more and no fewer", 
 test("all checks pass on the untouched demo data, and the totals match a separate sum", () => {
   const env = board();
   const all = records(env.tab("Checks"));
-  assert.strictEqual(all.length, 15);
+  assert.strictEqual(all.length, 20);
   all.slice(0, 9).forEach(c => assert.strictEqual(c.Result, "PASS", `${c.Check}: expected ${c.Expected}, got ${c.Actual}`));
-  // the six report checks are formulas that only Google can work out
+  // the eleven report checks are formulas that only Google can work out
   all.slice(9).forEach(c => assert.strictEqual(c.Result, NOT_CALCULATED, c.Check));
   const total = expectedMaster().reduce((sum, d) => sum + Number(d.deal_value), 0);
   assert.strictEqual(master(env).reduce((sum, r) => sum + r["Deal value"], 0), total);
@@ -579,7 +579,7 @@ test("the banner says how long the update took, and its note times each part", (
   assert.deepStrictEqual(bannerNote(env).split("\n"), ["Time taken by the last update:",
     "Checking the settings: 1.0 s", "Reading the tabs: 1.0 s", "Working out the list: 1.0 s",
     "Writing the master list (900 rows rewritten): 1.0 s", "Placing the report formulas: 1.0 s",
-    "Writing the issue and check lists (56 rows rewritten): 1.0 s"]);
+    "Writing the issue and check lists (61 rows rewritten): 1.0 s"]);
 });
 
 test("the timing note says 1 row, and 0 rows or more than one say rows", () => {
@@ -807,7 +807,8 @@ test("real calendar days and plain names are judged correctly", () => {
 // Report tabs. Offline we check what each formula points at. Only a real Google
 // Sheet can work the formulas out; tests/expected_reports.py has the answers.
 // ---------------------------------------------------------------------------
-const REPORT_TABS = ["Pipeline Summary", "Closed Won", "Renewals", "Delivery Tracker"];
+const REPORT_TABS = ["Pipeline Summary", "Closed Won", "Renewals", "Delivery Tracker", "Monthly Results",
+  "Monthly Leaderboard", "New Client Ranking", "Sales by Product"];
 
 const letterOf = n => (n > 26 ? letterOf(Math.floor((n - 1) / 26)) : "") + String.fromCharCode(65 + ((n - 1) % 26));
 /** The master list column with this heading, as a formula writes it. */
@@ -932,7 +933,7 @@ test("the delivery tab keeps its typed columns and gains calculated ones beside 
   assert.ok(String(sheet.get(1, 1)).startsWith("Illustrative data"));
 });
 
-test("six report checks sit under the nine list checks, each comparing its own row", () => {
+test("eleven report checks sit under the nine list checks, each comparing its own row", () => {
   const env = board();
   const sheet = env.tab("Checks");
   const rows = records(sheet).slice(9);
@@ -940,9 +941,14 @@ test("six report checks sit under the nine list checks, each comparing its own r
     "Pipeline total value equals the open value on the master list", "Won deal report lists every won deal",
     "Won deal report value equals the won value on the master list",
     "Renewal report lists every won contract that ends in the window",
-    "Every won deal has a delivery row or is listed as missing"];
+    "Every won deal has a delivery row or is listed as missing",
+    "Month report: counted and left-out won deals add up to every won deal",
+    "Month report: counted and left-out values add up to the won value",
+    "Month report: counted and left-out new account wins add up to all of them",
+    "The product columns add up to the won value",
+    "Both rankings list every salesperson for the chosen month"];
   assert.deepStrictEqual(rows.map(r => r.Check), names);
-  for (let row = 12; row < 18; row++) {
+  for (let row = 12; row < 23; row++) {
     assert.strictEqual(formulaAt(sheet, row, 4), `=IF(B${row}=C${row},"PASS","FAIL")`);
     assert.ok(formulaAt(sheet, row, 2).startsWith("=") && formulaAt(sheet, row, 3).startsWith("="), "row " + row);
   }
@@ -1030,6 +1036,181 @@ test("a problem on a report tab does not stop the master list from updating", ()
   assert.ok(env.ss.toasts.some(t => /report tabs were not: .*contract_end_date/.test(t)), env.ss.toasts.join(" | "));
   const failed = records(env.tab("Checks")).slice(9);
   assert.deepStrictEqual(failed.map(r => [r.Check, r.Result]), [["The report tabs could be built", "FAIL"]]);
+});
+
+// ---------------------------------------------------------------------------
+// Sales result reports. Offline we check rows, references and what formulas read.
+// ---------------------------------------------------------------------------
+const targets = readCsv("targets.csv").slice(1);
+const targetMonths = [...new Set(targets.map(r => r[1]))].sort();
+const salespeople = table("salespeople.csv");
+const products = table("products.csv");
+const wholeColumn = letter => `$${letter}$3:$${letter}`;
+const formulasAt = (sheet, row, columns) => columns.map(c => formulaAt(sheet, row, c));
+
+/** One row per month and salesperson, each pointing at its own person. */
+function assertMonthRows(env, people, months) {
+  const sheet = env.tab("Monthly Results");
+  let row = 3;
+  months.forEach(month => {
+    for (let n = 0; n < people; n++, row++) {
+      assert.strictEqual(sheet.get(row, 1), month, "month on row " + row);
+      assert.strictEqual(formulaAt(sheet, row, 2), `=Salespeople!$B$${3 + n}`, "name on row " + row);
+      assert.strictEqual(formulaAt(sheet, row, 4), `=COUNTIFS($Q$3:$Q,$B${row}&" | "&$A${row})`, "wins on row " + row);
+    }
+  });
+  assert.strictEqual(sheet.get(row, 1), "", "nothing under the last month");
+  assert.strictEqual(formulaAt(sheet, row, 4), "");
+}
+
+test("the results by month have one row for each salesperson and target month", () => {
+  const env = board();
+  const sheet = env.tab("Monthly Results");
+  assert.strictEqual(targetMonths.length, 12);
+  assert.deepStrictEqual(rowTexts(sheet, 2, 1, 9), ["Month", "Salesperson", "Region", "Wins", "Won value", "Target",
+    "% of target", "New account wins", "New account won value"]);
+  assertMonthRows(env, salespeople.length, targetMonths);
+  const list = letterOf(columnNumber(env.tab("Admin Lists"), "Region ID (from Config)"));
+  const name = letterOf(columnNumber(env.tab("Admin Lists"), "Region (from Config)"));
+  const key = `$B4&" | "&$A4`;
+  assert.deepStrictEqual(formulasAt(sheet, 4, [3, 5, 6, 7, 8, 9]), [
+    `=IFNA(VLOOKUP(Salespeople!$C$4,'Admin Lists'!$${list}$3:$${name},2,FALSE),"")`,
+    `=SUMIFS($U$3:$U,$Q$3:$Q,${key})`,
+    `=SUMPRODUCT((Targets!$A$3:$A=Salespeople!$A$4)*(Targets!$B$3:$B=$A4),Targets!$C$3:$C)`,
+    `=IFERROR($E4/$F4,"")`,
+    `=COUNTIFS($Q$3:$Q,${key},$T$3:$T,"New")`,
+    `=SUMIFS($U$3:$U,$Q$3:$Q,${key},$T$3:$T,"New")`]);
+});
+
+test("one formula lists the won deals that have a real close date, from the right master columns", () => {
+  const env = board();
+  const sheet = env.tab("Monthly Results"), formula = formulaAt(sheet, 3, 17);
+  assert.deepStrictEqual(masterHeadingsIn(env, formula), ["Expected close date", "Owner", "Owner",
+    "Account type (New or Existing)", "Deal value", "Status"]);
+  assert.ok(formula.includes(`TEXT(DATE(VALUE(MID(close_date,1,4)),VALUE(MID(close_date,6,2)),`
+    + `VALUE(MID(close_date,9,2))),"yyyy-mm-dd")=close_date,FALSE)`), formula);
+  assert.ok(formula.endsWith(`,${inMaster(env, "Status")}="Won",real_date),""))`), formula);
+  assert.deepStrictEqual(rowTexts(sheet, 2, 17, 5), ["Salesperson and month (calculated)", "Salesperson (calculated)",
+    "Month (calculated)", "Account type (calculated)", "Deal value (calculated)"]);
+});
+
+test("a block beside the months shows what is counted and what is left out", () => {
+  const env = board();
+  const sheet = env.tab("Monthly Results");
+  assert.deepStrictEqual([3, 4, 5, 6, 7].map(row => sheet.get(row, 11)), ["Counted in the monthly table",
+    "Left out: no real close date", "Left out: owner not on the salesperson list",
+    "Left out: month with no target", "All won deals on the master list"]);
+  assert.deepStrictEqual(formulasAt(sheet, 3, [12, 13, 14, 15]),
+    ["D", "E", "H", "I"].map(c => `=SUM(${wholeColumn(c)})`));
+  assert.strictEqual(formulaAt(sheet, 4, 12), `=COUNTIFS(${inMaster(env, "Status")},"Won")-COUNTIF($Q$3:$Q,"?*")`);
+  assert.strictEqual(formulaAt(sheet, 5, 12), `=SUMPRODUCT(($Q$3:$Q<>"")*(COUNTIF(Salespeople!$B$3:$B,$R$3:$R)=0))`);
+  assert.strictEqual(formulaAt(sheet, 6, 13), `=SUMPRODUCT(($Q$3:$Q<>"")*(COUNTIF(Salespeople!$B$3:$B,$R$3:$R)>0)`
+    + `*ISNA(MATCH($S$3:$S,Targets!$B$3:$B,0)),$U$3:$U)`);
+  assert.strictEqual(formulaAt(sheet, 7, 15), `=SUMIFS(${inMaster(env, "Deal value")},${inMaster(env, "Status")},"Won",`
+    + `${inMaster(env, "Account type (New or Existing)")},"New")`);
+});
+
+test("both rankings open on the month of the demo's today, with a month drop-down", () => {
+  const env = board();
+  ["Monthly Leaderboard", "New Client Ranking"].forEach(name => {
+    const sheet = env.tab(name);
+    assert.strictEqual(sheet.get(1, 6), "Month shown:", name);
+    assert.strictEqual(sheet.get(1, 7), "2026-11", name);
+    assert.strictEqual(sheet.formats.get("1,7"), "@", name + ": the month stays text");
+    const dropdown = sheet.validations.filter(v => v.range.r === 1 && v.range.c === 7)[0];
+    assert.ok(dropdown, name + " has no drop-down");
+    assert.strictEqual(dropdown.rule.source.getSheet().getName(), "Targets");
+    assert.strictEqual(dropdown.rule.source.getColumn(), columnNumber(env.tab("Targets"), "Month"));
+    assert.strictEqual(dropdown.rule.allowInvalid, false);
+    assert.strictEqual(formulaAt(sheet, 3, 1), `=ARRAYFORMULA(IF($B$3:$B="","",ROW($B$3:$B)-2))`, name);
+    assert.strictEqual(sheet.getLastRow(), 3, name + ": one formula fills the ranking");
+  });
+  assert.strictEqual(formulaAt(env.tab("Monthly Leaderboard"), 3, 2),
+    `=IFNA(SORT(FILTER('Monthly Results'!$B$3:$G,'Monthly Results'!$A$3:$A=$G$1),4,FALSE,3,FALSE,1,TRUE),"")`);
+  assert.strictEqual(formulaAt(env.tab("New Client Ranking"), 3, 2),
+    `=IFNA(SORT(FILTER({'Monthly Results'!$B$3:$C,'Monthly Results'!$H$3:$I},'Monthly Results'!$A$3:$A=$G$1),`
+    + `4,FALSE,3,FALSE,1,TRUE),"")`);
+});
+
+test("picking a month starts no update, and Refresh now keeps the month that was picked", () => {
+  const env = board();
+  const sheet = env.tab("Monthly Leaderboard");
+  sheet.set(1, 7, "2026-03");
+  const banner = String(env.tab("All Deals").get(1, 1));
+  env.clock.now = "2026-12-05 09:00";
+  env.api.onEdit({ source: env.ss, range: sheet.getRange(1, 7, 1, 1) });
+  assert.strictEqual(String(env.tab("All Deals").get(1, 1)), banner);
+  env.api.refreshBoard();
+  assert.strictEqual(sheet.get(1, 7), "2026-03");
+  assert.strictEqual(env.tab("New Client Ranking").get(1, 7), "2026-11", "each ranking has its own month");
+  sheet.set(1, 7, "1999-01");
+  env.api.refreshBoard();
+  assert.strictEqual(sheet.get(1, 7), "2026-11", "a month with no targets goes back to the demo month");
+});
+
+/** The product report: a row per salesperson, one for other owners, then the total. */
+function assertProductReport(env, people) {
+  const sheet = env.tab("Sales by Product"), last = 2 + products.length, total = 3 + people + 1;
+  assert.deepStrictEqual(products.map((p, i) => formulaAt(sheet, 2, 3 + i)),
+    products.map((p, i) => `=Products!$B$${3 + i}`));
+  assert.deepStrictEqual([sheet.get(2, 1), sheet.get(2, 2), sheet.get(2, last + 1)],
+    ["Salesperson", "Region", "Total won value"]);
+  const value = inMaster(env, "Deal value"), owner = inMaster(env, "Owner"), status = inMaster(env, "Status");
+  const product = inMaster(env, "Product");
+  assert.strictEqual(formulaAt(sheet, 3, 3), `=SUMIFS(${value},${owner},$A3,${product},C$2,${status},"Won")`);
+  assert.strictEqual(formulaAt(sheet, 2 + people, last + 1),
+    `=SUMIFS(${value},${owner},$A${2 + people},${status},"Won")`);
+  assert.strictEqual(sheet.get(total - 1, 1), "Not on the salesperson list");
+  assert.strictEqual(formulaAt(sheet, total - 1, 4), `=SUMPRODUCT((${status}="Won")*(COUNTIF(Salespeople!$B$3:$B,`
+    + `${owner})=0)*(${product}=D$2),${value})`);
+  assert.strictEqual(sheet.get(total, 1), "Total");
+  assert.strictEqual(formulaAt(sheet, total, 3), `=SUM(C3:C${total - 1})`);
+  assert.strictEqual(sheet.getLastRow(), total);
+  assert.strictEqual(formulaAt(env.tab("Checks"), 21, 3),
+    `=SUM('Sales by Product'!C${total}:${letterOf(last)}${total})`);
+}
+
+test("the product report has every salesperson and product, the other owners and a total", () => {
+  const env = board();
+  assert.strictEqual(products.length, 6);
+  assertProductReport(env, salespeople.length);
+});
+
+test("the checks for the month reports and rankings read the right cells", () => {
+  const env = board();
+  const sheet = env.tab("Checks");
+  ["L", "M", "N"].forEach((column, i) => assert.strictEqual(formulaAt(sheet, 18 + i, 3),
+    `=SUM('Monthly Results'!$${column}$3:$${column}$6)`));
+  assert.strictEqual(formulaAt(sheet, 22, 2), `=COUNTIF(Salespeople!$B$3:$B,"?*")*2`);
+  assert.strictEqual(formulaAt(sheet, 22, 3),
+    `=COUNTIF('Monthly Leaderboard'!$B$3:$B,"?*")+COUNTIF('New Client Ranking'!$B$3:$B,"?*")`);
+});
+
+test("a new salesperson and a new target month reach the reports at Refresh now", () => {
+  const env = board();
+  const people = env.tab("Salespeople");
+  const added = 3 + salespeople.length;
+  ["S99", "Test Person", "R01"].forEach((v, i) => people.set(added, i + 1, v));
+  const targetTab = env.tab("Targets");
+  const row = 3 + targets.length;
+  targetTab.formats.set(`${row},2`, "@");
+  ["S99", "2027-01", 1000].forEach((v, i) => targetTab.set(row, i + 1, v));
+  env.api.refreshBoard();
+  assertMonthRows(env, salespeople.length + 1, targetMonths.concat("2027-01"));
+  assertProductReport(env, salespeople.length + 1);
+});
+
+test("on a Sheet left by step 3A, Refresh now alone builds the four new reports", () => {
+  const env = board();
+  const good = reportCells(env);
+  ["Monthly Results", "Monthly Leaderboard", "New Client Ranking", "Sales by Product"].forEach(name => {
+    const sheet = env.tab(name);
+    sheet.cells.clear(); sheet.validations = []; sheet.formats.clear();
+    sheet.set(1, 1, "Illustrative data - every name and number in this Sheet is made up");
+    sheet.set(2, 1, "Built in a later step");
+  });
+  env.api.refreshBoard();
+  assert.strictEqual(reportCells(env), good);
 });
 
 // ---------------------------------------------------------------------------

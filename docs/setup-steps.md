@@ -6,10 +6,12 @@ Pushing to GitHub does **not** change a Google Sheet. The Sheet changes only aft
 
 ## 1. Put the script files in the Sheet
 
-The 12 files in the `apps_script` folder:
-`appsscript.json`, `ConfigStarter.js`, `Config.js`, `SetupData.js`, `Setup.js`, `Menu.js`, `Engine.js`, `Refresh.js`, `Triggers.js`, `Format.js`, `Formulas.js`, `Reports.js`.
+The 13 files in the `apps_script` folder:
+`appsscript.json`, `ConfigStarter.js`, `Config.js`, `SetupData.js`, `Setup.js`, `Menu.js`, `Engine.js`, `Refresh.js`, `Triggers.js`, `Format.js`, `Formulas.js`, `Reports.js`, `Performance.js`.
 
-If the Sheet was set up with an older version, run `setupDemo` right after loading the new files. Until then, an edit shows `NOT UPDATED`, because the `Config` tab lacks the new settings.
+Which step is needed after loading new files depends on what the Sheet already has:
+- **Set up before the report tabs existed:** run `setupDemo`. Until then, an edit shows `NOT UPDATED`, because the `Config` tab lacks the new settings.
+- **Already set up with the pipeline, closed-won and renewal reports:** reload the Sheet's browser tab, then choose **Deal Board > Refresh now**. It builds the newer report tabs and keeps your notes.
 
 They can be sent with `clasp` (Google's command-line tool), or pasted by hand:
 
@@ -34,14 +36,18 @@ They can be sent with `clasp` (Google's command-line tool), or pasted by hand:
 | Six region tabs, together | 906 deals |
 | `All Deals` | 900 deals (6 repeats left out), highest close probability first, a link on every row. The banner says "Last updated" |
 | `Issues` | 41 problems, the same as `Answer Key` |
-| `Checks` | 15 checks, all PASS: 9 worked out by the script, then 6 report checks worked out by formulas |
+| `Checks` | 20 checks, all PASS: 9 worked out by the script, then 11 report checks worked out by formulas |
 | `Notes` | empty until you type a note |
 | `Admin Lists` | the choices behind the drop-down lists, one column per list, then the region list copied from `Config` |
 | `Pipeline Summary` | 6 region rows and a total: 138 open deals, value 2,668,000, value x probability 1,400,960 |
 | `Closed Won` | 454 won deals, newest close date first |
 | `Renewals` | 84 contracts that end within 90 days of the demo's today |
 | `Delivery Tracker` | calculated columns beside the typed ones, 33 overdue jobs, and 4 won deals that have no row yet. The top line counts: Done 395, In progress 30, Not started 25 |
-| 9 tabs for later steps | the line "Built in a later step" |
+| `Monthly Results` | 216 rows: 18 salespeople for each of 12 months. Beside them: 450 won deals counted (9,660,500) and what is left out, adding up to 454 (9,737,300). Further right: the list of won deals that have a real close date |
+| `Monthly Leaderboard` | 18 salespeople ranked for the month in cell G1. It opens on 2026-11, a part month |
+| `New Client Ranking` | the same ranking for new accounts only, with its own month in G1 |
+| `Sales by Product` | won value by salesperson and product, a line for owners not on the list, and a total of 9,737,300 |
+| 5 tabs for later steps | the line "Built in a later step" |
 
 Other data rows: `Last Week` 892, `Targets` 216, `Spend History` 183, `Delivery Tracker` 450, `Contacts` 126, `Name Map` 68, `Accounts` 61, `Salespeople` 18, `Calling Codes` 12.
 
@@ -56,6 +62,9 @@ The numbers on the report tabs are formulas that read `All Deals`, so they follo
 - Some formulas fill many cells from one cell. If something is typed in the cells such a formula needs, it shows `#REF!`. Delete what was typed, or choose **Refresh now**.
 - On `Delivery Tracker`, type only in the first six columns.
 - Reports by region read the region list at the right end of `Admin Lists`. Change regions on `Config`, not there. If you delete a region's row on `Config`, choose **Refresh now**.
+- On each of the two rankings, pick a month in cell G1. The ranking follows by itself, and no script runs.
+- After you add a salesperson, a product or a target month, choose **Refresh now**. The script then adds the new rows or columns.
+- The month reports leave out a won deal that has no real close date or no owner on the salesperson list. The block beside `Monthly Results` shows how many, so the totals still add up.
 
 ## 4. Try the drop-down lists and totals
 

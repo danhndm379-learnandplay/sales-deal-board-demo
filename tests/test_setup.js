@@ -24,7 +24,7 @@ const { evaluate } = require("./mock_formulas.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const SCRIPT_FILES = ["ConfigStarter.js", "Config.js", "SetupData.js", "Setup.js", "Menu.js",
-  "Engine.js", "Refresh.js", "Triggers.js", "Format.js", "Formulas.js", "Reports.js"];
+  "Engine.js", "Refresh.js", "Triggers.js", "Format.js", "Formulas.js", "Reports.js", "Performance.js"];
 // the starts of the formulas the script writes together with other values (the report checks)
 const SCRIPT_FORMULA = /^=(COUNTIFS?\(|SUMIFS\(|SUM\(|SUMPRODUCT\(|IF\(B\d+=C\d+,|'[^']+'!|[A-Za-z_]+!)/;
 
@@ -334,8 +334,7 @@ const EXPECTED_ORDER = ["Start Here", "Config", "Admin Lists", "Products", "Sale
   "Accounts", "Contacts", "Spend History", "Account Summary", "Account View", "Hierarchy",
   "Last Week", "Calling Codes", "Lead Routing",
   "Salespeople", "Name Map", "Notes", "Issues", "Checks", "Answer Key"]);
-const LATER_TABS = ["Start Here", "Monthly Results", "Monthly Leaderboard", "New Client Ranking", "Sales by Product",
-  "Account Summary", "Account View", "Hierarchy", "Weekly Comparison"];
+const LATER_TABS = ["Start Here", "Account Summary", "Account View", "Hierarchy", "Weekly Comparison"];
 
 /** Rows of a tab below the header row, as arrays. */
 function dataRows(sheet, headerRow = 2) {
@@ -497,7 +496,7 @@ test("Lead Routing holds the 6 test leads, and the expected answers stay out of 
 test("tabs built in a later step hold only the banner and one line", () => {
   const { ss, api } = makeEnv();
   api.setupDemo();
-  assert.strictEqual(LATER_TABS.length, 9);
+  assert.strictEqual(LATER_TABS.length, 5);
   LATER_TABS.forEach(tab => {
     const sheet = ss.getSheetByName(tab);
     assert.strictEqual(sheet.getLastRow(), 2, tab);
@@ -635,11 +634,12 @@ test("SetupData.js matches the CSV files (row counts and fingerprints)", () => {
 
 test("no region or tab name is written inside the engine code", () => {
   ["Setup.js", "Config.js", "Menu.js", "Engine.js", "Refresh.js", "Triggers.js", "Format.js", "Formulas.js",
-    "Reports.js"].forEach(file => {
+    "Reports.js", "Performance.js"].forEach(file => {
     const code = fs.readFileSync(path.join(ROOT, "apps_script", file), "utf8");
     regions.forEach(r => assert.ok(code.indexOf(r[1]) === -1, `${file} must not contain the region name ${r[1]}`));
     ["All Deals", "Name Map", "Answer Key", "Delivery Tracker", "Lead Routing", "Calling Codes",
-      "Spend History", "Last Week", "Start Here", "Pipeline Summary", "Closed Won", "Account Summary"]
+      "Spend History", "Last Week", "Start Here", "Pipeline Summary", "Closed Won", "Account Summary",
+      "Monthly Results", "Monthly Leaderboard", "New Client Ranking", "Sales by Product", "Account View"]
       .forEach(name => assert.ok(code.indexOf(name) === -1, `${file} must not contain '${name}'`));
   });
 });

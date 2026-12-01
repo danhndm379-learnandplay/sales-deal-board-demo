@@ -20,6 +20,12 @@ data row (row 3), except "Delivery counts", which is the banner row from column 
   "Delivery Tracker"  columns A to O
   "Delivery counts"   F1 to O1
   "Checks"            columns A to D
+  "Monthly Results"   columns A to U
+  "Sales by Product"  columns A to I
+  "Monthly Leaderboard 2026-11"  columns A to G, with that month picked in G1
+  "New Client Ranking 2026-11"   columns A to E, with that month picked in G1
+The two rankings have one name for each month. Only the months in the file are
+compared, but each ranking needs at least one.
 
 Uses only Python's built-in library.
 """
@@ -34,6 +40,8 @@ DATA = Path(__file__).resolve().parent.parent / "data"
 DEMO_TODAY = date(2026, 11, 24)
 WINDOW_DAYS = 90
 UNASSIGNED = "UNASSIGNED"
+NOT_ON_LIST = "Not on the salesperson list"
+RANKINGS = ("Monthly Leaderboard", "New Client Ranking")
 
 
 def read(name):
@@ -64,6 +72,127 @@ def master_list():
             "close": d["expected_close_date"], "billing": d["billing_status"],
         })
     return rows
+
+
+def real_date(text):
+    """True for a day that exists on a calendar, written like 2026-03-09."""
+    try:
+        return date.fromisoformat(text).isoformat() == text
+    except ValueError:
+        return False
+
+
+def percent(value, target):
+    """Value as a share of the target, the way the Sheet shows it (halves go up)."""
+    return f"{(value * 200 + target) // (2 * target)}%" if target > 0 else ""
+
+
+def month_figures():
+    """Every salesperson and month: wins, won value, target and the new account figures."""
+    master = master_list()
+    won = [d for d in master if d["status"] == "Won"]
+    counted = [d for d in won if real_date(d["close"])]
+    regions = {r["region_id"]: r["region_name"] for r in read("regions.csv")}
+    targets = read("targets.csv")
+    months = sorted({t["month"] for t in targets})
+    rows = []
+    for month in months:
+        for person in read("salespeople.csv"):
+            mine = [d for d in counted
+                    if d["owner"] == person["salesperson_name"] and d["close"][:7] == month]
+            new = [d for d in mine if d["type"] == "New"]
+            target = sum(int(t["target_value"]) for t in targets
+                         if t["month"] == month and t["salesperson_id"] == person["salesperson_id"])
+            rows.append({
+                "month": month, "name": person["salesperson_name"],
+                "region": regions[person["region_id"]],
+                "wins": len(mine), "value": sum(d["value"] for d in mine), "target": target,
+                "new_wins": len(new), "new_value": sum(d["value"] for d in new),
+            })
+    return months, rows, won, counted
+
+
+def ranked(rows, wins, value):
+    """Most won value first, then most wins, then name."""
+    return sorted(rows, key=lambda r: (-r[value], -r[wins], r["name"]))
+
+
+def counted_block():
+    """[label, won deals, won value, new account wins, new account won value] rows."""
+    months, rows, won, counted = month_figures()
+    names = {p["salesperson_name"] for p in read("salespeople.csv")}
+    in_table = [d for d in counted if d["owner"] in names and d["close"][:7] in months]
+    groups = [
+        ("Counted in the monthly table", in_table),
+        ("Left out: no real close date", [d for d in won if not real_date(d["close"])]),
+        ("Left out: owner not on the salesperson list",
+         [d for d in counted if d["owner"] not in names]),
+        ("Left out: month with no target",
+         [d for d in counted if d["owner"] in names and d["close"][:7] not in months]),
+        ("All won deals on the master list", won),
+    ]
+    out = []
+    for label, deals in groups:
+        new = [d for d in deals if d["type"] == "New"]
+        out.append([label, len(deals), sum(d["value"] for d in deals),
+                    len(new), sum(d["value"] for d in new)])
+    return out
+
+
+def performance_reports():
+    """The results by month, both rankings for every month, and sales by product."""
+    months, rows, won, counted = month_figures()
+    out = {}
+
+    # --- results by month: the table, the counted block, then the month list ----
+    table_rows = [[r["month"], r["name"], r["region"], r["wins"], r["value"], r["target"],
+                   percent(r["value"], r["target"]), r["new_wins"], r["new_value"]]
+                  for r in rows]
+    # the month list keeps the master list order: probability, then value, then deal ID
+    ordered = sorted(counted, key=lambda d: (-d["probability"], -d["value"], d["id"]))
+    listed = [[f'{d["owner"]} | {d["close"][:7]}', d["owner"], d["close"][:7], d["type"],
+               d["value"]] for d in ordered]
+    block = counted_block()
+    lines = []
+    for i in range(max(len(table_rows), len(listed))):
+        line = [""] * 21
+        if i < len(table_rows):
+            line[0:9] = table_rows[i]
+        if i < len(block):
+            line[10:15] = block[i]
+        if i < len(listed):
+            line[16:21] = listed[i]
+        lines.append(line)
+    out["Monthly Results"] = lines
+
+    # --- the two rankings, one table for each month ----------------------------
+    for month in months:
+        mine = [r for r in rows if r["month"] == month]
+        out[f"Monthly Leaderboard {month}"] = [
+            [rank, r["name"], r["region"], r["wins"], r["value"], r["target"],
+             percent(r["value"], r["target"])]
+            for rank, r in enumerate(ranked(mine, "wins", "value"), 1)]
+        out[f"New Client Ranking {month}"] = [
+            [rank, r["name"], r["region"], r["new_wins"], r["new_value"]]
+            for rank, r in enumerate(ranked(mine, "new_wins", "new_value"), 1)]
+
+    # --- sales by product, over all won deals ----------------------------------
+    products = [p["product_name"] for p in read("products.csv")]
+    regions = {r["region_id"]: r["region_name"] for r in read("regions.csv")}
+    people = read("salespeople.csv")
+    names = {p["salesperson_name"] for p in people}
+
+    def by_product(deals):
+        cells = [sum(d["value"] for d in deals if d["product"] == p) for p in products]
+        return cells + [sum(d["value"] for d in deals)]
+
+    sales = [[p["salesperson_name"], regions[p["region_id"]]]
+             + by_product([d for d in won if d["owner"] == p["salesperson_name"]])
+             for p in people]
+    sales.append([NOT_ON_LIST, ""] + by_product([d for d in won if d["owner"] not in names]))
+    sales.append(["Total", ""] + [sum(r[i] for r in sales) for i in range(2, 3 + len(products))])
+    out["Sales by Product"] = sales
+    return out
 
 
 def expected_reports():
@@ -144,7 +273,18 @@ def expected_reports():
         ["Renewal report lists every won contract that ends in the window", len(renewals), len(renewals)],
         ["Every won deal has a delivery row or is listed as missing", len(won), len(won)],
     ]
+    every = counted_block()[-1]
+    people = len(read("salespeople.csv"))
+    out["Checks"] += [
+        ["Month report: counted and left-out won deals add up to every won deal", len(won), every[1]],
+        ["Month report: counted and left-out values add up to the won value", won_value, every[2]],
+        ["Month report: counted and left-out new account wins add up to all of them",
+         sum(d["type"] == "New" for d in won), every[3]],
+        ["The product columns add up to the won value", won_value, won_value],
+        ["Both rankings list every salesperson for the chosen month", people * 2, people * 2],
+    ]
     out["Checks"] = [row + ["PASS"] for row in out["Checks"]]
+    out.update(performance_reports())
     return out
 
 
@@ -201,7 +341,13 @@ def compare(path):
     live = json.loads(Path(path).read_text(encoding="utf-8"))
     expected = expected_reports()
     failed = 0
+    for ranking in RANKINGS:
+        if not any(name.startswith(ranking + " ") for name in live):
+            print(f"FAIL  {ranking}: no month of it is in the file")
+            failed += 1
     for name, wanted in expected.items():
+        if name not in live and name.startswith(tuple(r + " " for r in RANKINGS)):
+            continue              # a month that was not read from the Sheet
         if name not in live:
             print(f"FAIL  {name}: not in the file")
             failed += 1
@@ -233,7 +379,28 @@ def summary():
     print(f"renewals: {len(out['Renewals'])} rows")
     counts = out["Delivery counts"][0]
     print("delivery: " + ", ".join(f"{counts[i]} {counts[i + 1]}" for i in range(0, len(counts), 2)))
+    block = counted_block()
+    print("month reports: " + "; ".join(f"{r[0]}: {r[1]} deals, {r[2]:,}" for r in block))
+    new = block[-1]
+    print(f"new account wins: {new[3]}, value {new[4]:,} (counted in the months: {block[0][3]})")
+    sales_total = out["Sales by Product"][-1]
+    print(f"sales by product: total {sales_total[-1]:,}")
+    months = sorted(name.split()[-1] for name in out if name.startswith("Monthly Leaderboard "))
+    ties = 0
+    for month in months:
+        board_rows = out[f"Monthly Leaderboard {month}"]
+        figures = [(r[4], r[3]) for r in board_rows]
+        ties += sum(a[0] == b[0] for a, b in zip(figures, figures[1:]) if a[0] > 0)
+    print(f"leaderboard: {len(months)} months; equal won values decided by wins or name: {ties}")
+    people_count = len(read("salespeople.csv"))
     checks = [
+        ("counted and left-out lines add up to all won deals, in all four columns",
+         all(sum(r[i] for r in block[:-1]) == block[-1][i] for i in range(1, 5))),
+        ("every month ranks every salesperson once",
+         all(len({r[1] for r in out[f"{ranking} {m}"]}) == people_count
+             for ranking in RANKINGS for m in months)),
+        ("the product columns add up to the won value",
+         sum(sales_total[2:-1]) == sales_total[-1] == won_value),
         ("the region rows add up to the open deals on the master list",
          total[1] == sum(d["status"] == "Open" for d in master)),
         ("the won rows add up to the won value", sum(r[6] for r in out["Closed Won"]) == won_value),

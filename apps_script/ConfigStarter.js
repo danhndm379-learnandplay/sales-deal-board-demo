@@ -84,13 +84,11 @@ const STARTER = {
   ],
 
   // Report tabs. Setup writes only the banner here; Reports.js then adds the headings and formulas.
-  reportTabs: ["pipeline_summary", "closed_won", "renewals"],
+  reportTabs: ["pipeline_summary", "closed_won", "renewals", "monthly_results", "monthly_leaderboard",
+    "new_client_ranking", "sales_by_product"],
 
   // Tabs that a later step builds. For now they hold only the banner and one line.
-  laterTabs: [
-    "start_here", "monthly_results", "monthly_leaderboard", "new_client_ranking", "sales_by_product",
-    "account_summary", "account_view", "hierarchy", "weekly_comparison"
-  ],
+  laterTabs: ["start_here", "account_summary", "account_view", "hierarchy", "weekly_comparison"],
   laterTabText: "Built in a later step",
 
   // [Deal columns]: the columns of every region tab, in order. The script finds columns by header text.

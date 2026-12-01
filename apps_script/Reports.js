@@ -52,6 +52,10 @@ function placeReports_(ss, cfg, firstCheckRow) {
     buildWonList_(ss, cfg);
     buildRenewals_(ss, cfg);
     buildDeliveryViews_(ss, cfg);
+    buildMonthlyResults_(ss, cfg, listColumn);
+    buildLeaderboard_(ss, cfg);
+    buildNewClientRanking_(ss, cfg);
+    buildSalesByProduct_(ss, cfg, listColumn);
     return { checks: reportChecks_(ss, cfg, firstCheckRow), error: "" };
   } catch (error) {
     const reason = String(error.message || error).split("\n")[0];
@@ -140,7 +144,19 @@ function prepareReport_(ss, cfg, role, columns) {
   sheet.getRange(headerRow, 1, 1, columns.length).setValues([columns.map(c => c[0])]);
   sheet.setFrozenRows(headerRow);
   columns.forEach((c, i) => sheet.setColumnWidth(i + 1, c[1]));
+  colourHeadings_(sheet, cfg, role, columns.length);
   return sheet;
+}
+
+/**
+ * Give the heading row the colour of its tab group, as set in Config.
+ * Why: Refresh now can build a report that was not there when the colours were applied.
+ */
+function colourHeadings_(sheet, cfg, role, width) {
+  const group = TAB_GROUPS.filter(g => ruleList_(cfg.look["tabs_" + g]).indexOf(role) !== -1)[0];
+  if (!group) return;
+  sheet.getRange(Number(cfg.layout.header_row), 1, 1, width).setBackground(cfg.look["colour_" + group])
+    .setFontColor(cfg.look.heading_text_colour).setFontWeight("bold").setWrap(true).setVerticalAlignment("middle");
 }
 
 // ---------------------------------------------------------------------------
@@ -355,7 +371,7 @@ function reportChecks_(ss, cfg, firstCheckRow) {
     ["Every won deal has a delivery row or is listed as missing",
       "=COUNTIFS(" + status + "," + won + ")",
       "=SUMPRODUCT(" + wonOnDelivery + ")+COUNTIF(" + missingIds + ",\"?*\")"]
-  ];
+  ].concat(performanceChecks_(ss, cfg));
   return checks.map((check, i) => {
     const row = firstCheckRow + i;
     return [check[0], check[1], check[2], "=IF(B" + row + "=C" + row + ",\"PASS\",\"FAIL\")"];

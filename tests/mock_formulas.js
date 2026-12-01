@@ -14,7 +14,7 @@
  */
 
 const NOT_CALCULATED = "(calculated by Google)";
-const NEEDS_GOOGLE = /!|\b(ARRAYFORMULA|LET|FILTER|SORT|COUNTIF|COUNTIFS|SUMPRODUCT|VLOOKUP|IFNA)\(/;
+const NEEDS_GOOGLE = /!|\b(ARRAYFORMULA|LET|FILTER|SORT|COUNTIF|COUNTIFS|SUMPRODUCT|VLOOKUP|IFNA|IFERROR)\(/;
 
 function columnNumber(letters) {
   return [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
