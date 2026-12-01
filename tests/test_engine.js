@@ -575,11 +575,53 @@ test("the banner says how long the update took, and its note times each part", (
   const env = board();
   tickingClock(env);
   env.api.refreshBoard();
-  assert.ok(String(env.tab("All Deals").get(1, 1)).endsWith("(update took 6.0 s)"), env.tab("All Deals").get(1, 1));
+  assert.ok(String(env.tab("All Deals").get(1, 1)).endsWith("(update took 16.0 s)"), env.tab("All Deals").get(1, 1));
+  const reportTabs = ["Admin Lists", "Pipeline Summary", "Closed Won", "Renewals", "Delivery Tracker",
+    "Monthly Results", "Monthly Leaderboard", "New Client Ranking", "Sales by Product"];
   assert.deepStrictEqual(bannerNote(env).split("\n"), ["Time taken by the last update:",
     "Checking the settings: 1.0 s", "Reading the tabs: 1.0 s", "Working out the list: 1.0 s",
-    "Writing the master list (900 rows rewritten): 1.0 s", "Placing the report formulas: 1.0 s",
-    "Writing the issue and check lists (61 rows rewritten): 1.0 s"]);
+    "Writing the master list (900 rows rewritten): 1.0 s", "Writing the issue list (41 rows rewritten): 1.0 s",
+    "Reports: reading their lists: 1.0 s"].concat(reportTabs.map(name => `Report ${name}: 1.0 s`), [
+    "All reports together (the report lines above, added up): 10.0 s",
+    "Writing the check list (20 rows rewritten): 1.0 s"]));
+});
+
+/** What the script asks the pretend Sheet for while it builds the reports and checks. */
+function watchReportReads(env, work) {
+  const proto = Object.getPrototypeOf(env.tab("All Deals").getRange(1, 1));
+  const originals = {}, seen = { reads: 0, readsAfterWrite: 0, reportCheckReads: 0 };
+  let inside = false, wrote = false;
+  const wrap = (name, before) => {
+    originals[name] = proto[name];
+    proto[name] = function (...args) { before(this); return originals[name].apply(this, args); };
+  };
+  ["getValues", "getValue", "getFormulas"].forEach(name => wrap(name, range => {
+    if (inside) { seen.reads++; if (wrote) seen.readsAfterWrite++; }
+    if (range.sheet.getName() === "Checks" && range.r + range.nr - 1 >= 12) seen.reportCheckReads++;
+  }));
+  ["setValues", "setValue", "setFormula", "setFormulas", "clearContent"].forEach(name =>
+    wrap(name, () => { if (inside) wrote = true; }));
+  const place = env.context.placeReports_;
+  env.context.placeReports_ = (...args) => {
+    inside = true;
+    try { return place(...args); } finally { inside = false; }
+  };
+  try { work(); } finally {
+    Object.assign(proto, originals);
+    env.context.placeReports_ = place;
+  }
+  return seen;
+}
+
+test("the reports read each list once, before writing, and never read their check results", () => {
+  const env = board();
+  [() => env.api.refreshBoard(), () => setConfig(env, "renewal_window_days", "30")].forEach(work => {
+    const seen = watchReportReads(env, work);
+    assert.strictEqual(seen.readsAfterWrite, 0, JSON.stringify(seen));
+    assert.strictEqual(seen.reportCheckReads, 0, JSON.stringify(seen));
+    // five heading rows, four lists and the month on each ranking
+    assert.strictEqual(seen.reads, 11, JSON.stringify(seen));
+  });
 });
 
 test("the timing note says 1 row, and 0 rows or more than one say rows", () => {
@@ -1036,6 +1078,7 @@ test("a problem on a report tab does not stop the master list from updating", ()
   assert.ok(env.ss.toasts.some(t => /report tabs were not: .*contract_end_date/.test(t)), env.ss.toasts.join(" | "));
   const failed = records(env.tab("Checks")).slice(9);
   assert.deepStrictEqual(failed.map(r => [r.Check, r.Result]), [["The report tabs could be built", "FAIL"]]);
+  assert.ok(bannerNote(env).includes("Reports: stopped by a problem: "), bannerNote(env));
 });
 
 // ---------------------------------------------------------------------------

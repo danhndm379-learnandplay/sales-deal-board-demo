@@ -60,18 +60,24 @@ function refreshBoard_(ss, watch, rewriteAll, rebuildReports) {
     const listRows = writeMaster_(ss, cfg, board, rewriteAll);
     timer.lap("Writing the master list (" + rowsRewritten_(listRows) + ")");
 
-    let reports = null;
-    if (rebuildReports) {
-      reports = placeReports_(ss, cfg, Number(cfg.layout.first_data_row) + checks.length);
-      timer.lap("Placing the report formulas");
-    }
+    // the issues are written before any report: reading them afterwards could make the
+    // script wait for the report formulas to be calculated
     const issueRows = writeBody_(ss.getSheetByName(cfg.tabs.issues), cfg, 6, board.issues.map(i =>
       [safeText_(i.deal_id), i.region_name, i.type, safeText_(i.found), i.action, i.message]), rewriteAll);
+
+    let reports = null;
+    if (rebuildReports) {
+      timer.lap("Writing the issue list (" + rowsRewritten_(issueRows) + ")");
+      reports = placeReports_(ss, cfg, Number(cfg.layout.first_data_row) + checks.length, timer);
+    }
     // the report checks sit under the script's own checks. A normal update does not read
-    // or write their rows, so it does not have to wait for them to be calculated.
+    // or write their rows. When the reports are rebuilt, all check rows are written
+    // without being read first. Either way the script does not wait for their results.
     const checkRows = writeBody_(ss.getSheetByName(cfg.tabs.checks), cfg, 4,
-      reports ? checks.concat(reports.checks) : checks, rewriteAll, { keepRowsBelow: !reports });
-    timer.lap("Writing the issue and check lists (" + rowsRewritten_(issueRows + checkRows) + ")");
+      reports ? checks.concat(reports.checks) : checks, rewriteAll || Boolean(reports),
+      { keepRowsBelow: !reports });
+    timer.lap(rebuildReports ? "Writing the check list (" + rowsRewritten_(checkRows) + ")"
+      : "Writing the issue and check lists (" + rowsRewritten_(issueRows + checkRows) + ")");
 
     setMasterBanner_(ss, cfg, "Last updated " + timeStamp_(ss) + " (update took " + timer.total() + " s)");
     ss.getSheetByName(cfg.tabs.master).getRange(Number(cfg.layout.banner_row), 1)
@@ -108,6 +114,9 @@ function newStopwatch_() {
       laps.push(name + ": " + seconds(now - last) + " s");
       last = now;
     },
+    // mark() remembers where we are; sum() adds a line for all the time since that mark
+    mark: () => last,
+    sum: (name, from) => { laps.push(name + ": " + seconds(last - from) + " s"); },
     total: () => seconds(last - start),
     report: () => laps.join("\n")
   };
@@ -294,7 +303,8 @@ function writeBody_(sheet, cfg, nCols, rows, rewriteAll, options) {
     : Math.max(sheet.getLastRow() - firstRow + 1, rows.length);
   if (height <= 0) return 0;
   const range = sheet.getRange(firstRow, startColumn, height, nCols);
-  const values = range.getValues(), formulas = range.getFormulas();
+  // when every row is written anyway, there is no need to read the old ones
+  const values = rewriteAll ? null : range.getValues(), formulas = rewriteAll ? null : range.getFormulas();
   const blank = new Array(nCols).fill("");
   const wantedRow = i => rows[i] || blank;
   const changed = [];

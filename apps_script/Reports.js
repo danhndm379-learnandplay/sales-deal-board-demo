@@ -9,6 +9,10 @@
  * an edit on the Config tab. A normal deal edit leaves them alone.
  * Tab names, status words and limits inside the formulas come from the Config tab.
  *
+ * Everything the formulas need from other tabs is read once, before the first report is
+ * written. Why: a read that comes after new formulas can make the script wait while
+ * Google calculates them. So the functions that build the reports only write.
+ *
  * A formula that fills many cells at once is written in the first data row only. FILTER
  * keeps the rows that pass a test, SORT puts them in order, and ARRAYFORMULA repeats one
  * calculation down a column. If anything is typed in the cells it needs, Google shows
@@ -41,26 +45,55 @@ const DELIVERY_FIELDS = ["region_name", "account_name", "deal_value", "status"];
 const MISSING_HEADINGS = ["Won, not on this tab (calculated)", "Missing: region", "Missing: account"];
 const DELIVERY_WIDTH = DELIVERY_HEADINGS.length + 1 + MISSING_HEADINGS.length;
 
+// the reports in the order they are built: [tab role, function that builds it]
+function reportSteps_() {
+  return [["admin_lists", writeRegionList_], ["pipeline_summary", buildPipelineSummary_],
+    ["closed_won", buildWonList_], ["renewals", buildRenewals_], ["delivery_tracker", buildDeliveryViews_],
+    ["monthly_results", buildMonthlyResults_], ["monthly_leaderboard", buildLeaderboard_],
+    ["new_client_ranking", buildNewClientRanking_], ["sales_by_product", buildSalesByProduct_]];
+}
+
 /**
  * Put every report in place and return the report checks: { checks: rows, error: text }.
+ * timer = the update's stopwatch; each report gets its own line in the timing note.
  * Why: a problem on a report tab must not stop the master list from updating.
  */
-function placeReports_(ss, cfg, firstCheckRow) {
+function placeReports_(ss, cfg, firstCheckRow, timer) {
+  const before = timer.mark();
   try {
-    const listColumn = writeRegionList_(ss, cfg);
-    buildPipelineSummary_(ss, cfg, listColumn);
-    buildWonList_(ss, cfg);
-    buildRenewals_(ss, cfg);
-    buildDeliveryViews_(ss, cfg);
-    buildMonthlyResults_(ss, cfg, listColumn);
-    buildLeaderboard_(ss, cfg);
-    buildNewClientRanking_(ss, cfg);
-    buildSalesByProduct_(ss, cfg, listColumn);
-    return { checks: reportChecks_(ss, cfg, firstCheckRow), error: "" };
+    const lists = readReportLists_(ss, cfg);
+    timer.lap("Reports: reading their lists");
+    reportSteps_().forEach(step => {
+      step[1](ss, cfg, lists);
+      timer.lap("Report " + cfg.tabs[step[0]]);
+    });
+    return { checks: reportChecks_(cfg, lists, firstCheckRow), error: "" };
   } catch (error) {
     const reason = String(error.message || error).split("\n")[0];
+    timer.lap("Reports: stopped by a problem");
     return { checks: [["The report tabs could be built", "Yes", safeText_(reason), "FAIL"]], error: reason };
+  } finally {
+    timer.sum("All reports together (the report lines above, added up)", before);
   }
+}
+
+/** Everything the report formulas need from other tabs, read once. */
+function readReportLists_(ss, cfg) {
+  const admin = roleSheet_(ss, cfg, "admin_lists"), adminHeadings = headings_(admin, cfg);
+  return {
+    masterRows: roleSheet_(ss, cfg, "master").getMaxRows(),
+    // the two region columns: where they are, or the first free column
+    regionColumn: adminHeadings.find(REGION_LIST_HEADINGS[0]) || admin.getLastColumn() + 1,
+    deliveryStatuses: columnTexts_(admin, cfg, adminHeadings.need("Delivery status")).filter(Boolean),
+    delivery: readDeliveryColumns_(ss, cfg),
+    people: salesPeople_(ss, cfg),
+    targets: readTargets_(ss, cfg),
+    products: productList_(ss, cfg),
+    pickedMonths: {
+      monthly_leaderboard: pickedMonth_(ss, cfg, "monthly_leaderboard"),
+      new_client_ranking: pickedMonth_(ss, cfg, "new_client_ranking")
+    }
+  };
 }
 
 /** The regions switched on in Config. */
@@ -107,11 +140,27 @@ function renewalWindow_(cfg) {
   };
 }
 
-/** The column number of a heading on a supporting tab. The heading must be there. */
-function neededColumn_(sheet, cfg, heading) {
-  const column = headingColumn_(sheet, cfg, heading);
-  if (column < 1) throw new Error("The tab '" + sheet.getName() + "' has no column headed '" + heading + "'.");
-  return column;
+/**
+ * Read the heading row of a tab once, then look headings up in it.
+ * find gives the column number or 0. need also stops with a message when it is not there.
+ */
+function headings_(sheet, cfg) {
+  const row = sheet.getRange(Number(cfg.layout.header_row), 1, 1, Math.max(sheet.getLastColumn(), 1)).getValues()[0]
+    .map(headerKey_);
+  const find = heading => row.indexOf(headerKey_(heading)) + 1;
+  return {
+    find: find,
+    need: heading => {
+      const column = find(heading);
+      if (column < 1) throw new Error("The tab '" + sheet.getName() + "' has no column headed '" + heading + "'.");
+      return column;
+    }
+  };
+}
+
+/** The text in each data cell of one column, from the first data row down. */
+function columnTexts_(sheet, cfg, column) {
+  return dataColumn_(sheet, cfg, column).getValues().map(row => String(row[0]).trim());
 }
 
 /** A tab by its role in Config. */
@@ -134,11 +183,11 @@ function ensureSize_(sheet, rows, columns) {
  * Why: starting from empty also repairs a formula that was typed over or deleted.
  * columns = [[heading, width], ...]
  */
-function prepareReport_(ss, cfg, role, columns) {
+function prepareReport_(ss, cfg, lists, role, columns) {
   const sheet = roleSheet_(ss, cfg, role);
   const headerRow = Number(cfg.layout.header_row);
   // a report is never longer than the master list, so it gets at least as many rows
-  ensureSize_(sheet, roleSheet_(ss, cfg, "master").getMaxRows(), columns.length);
+  ensureSize_(sheet, lists.masterRows, columns.length);
   sheet.getRange(headerRow, 1, sheet.getMaxRows() - headerRow + 1, sheet.getMaxColumns()).clearContent();
   sheet.getRange(Number(cfg.layout.banner_row), 1).setValue(cfg.layout.banner_text);
   sheet.getRange(headerRow, 1, 1, columns.length).setValues([columns.map(c => c[0])]);
@@ -165,14 +214,12 @@ function colourHeadings_(sheet, cfg, role, width) {
 
 /**
  * Copy the active regions from Config to two columns on the admin lists tab.
- * Returns the number of the first of those columns.
  * Why: report formulas need one plain list of regions, so a new region reaches the
  * reports through settings only.
  */
-function writeRegionList_(ss, cfg) {
+function writeRegionList_(ss, cfg, lists) {
   const sheet = roleSheet_(ss, cfg, "admin_lists");
-  let column = headingColumn_(sheet, cfg, REGION_LIST_HEADINGS[0]);
-  if (column < 1) column = sheet.getLastColumn() + 1;
+  const column = lists.regionColumn;
   ensureSize_(sheet, 0, column + 1);
   const headerRow = Number(cfg.layout.header_row);
   sheet.getRange(headerRow, column, 1, 2).setValues([REGION_LIST_HEADINGS]);
@@ -183,7 +230,6 @@ function writeRegionList_(ss, cfg) {
     dataColumn_(sheet, cfg, c).setBackground(cfg.look.muted_fill);
     sheet.setColumnWidth(c, 180);
   });
-  return column;
 }
 
 // ---------------------------------------------------------------------------
@@ -191,13 +237,13 @@ function writeRegionList_(ss, cfg) {
 // ---------------------------------------------------------------------------
 
 /** Open deals by region: how many, their value, and each value x probability added up. */
-function buildPipelineSummary_(ss, cfg, listColumn) {
-  const sheet = prepareReport_(ss, cfg, "pipeline_summary", PIPELINE_COLUMNS);
+function buildPipelineSummary_(ss, cfg, lists) {
+  const sheet = prepareReport_(ss, cfg, lists, "pipeline_summary", PIPELINE_COLUMNS);
   const first = Number(cfg.layout.first_data_row), count = activeRegions_(cfg).length;
   const region = masterRange_(cfg, "region_name"), status = masterRange_(cfg, "status");
   const value = masterRange_(cfg, "deal_value"), probability = masterRange_(cfg, "close_probability");
   const open = formulaText_(cfg.rules.status_open);
-  const listCell = tabRef_(cfg.tabs.admin_lists) + columnLetter_(listColumn + 1);
+  const listCell = tabRef_(cfg.tabs.admin_lists) + columnLetter_(lists.regionColumn + 1);
 
   const rows = [];
   for (let row = first; row < first + count; row++) {
@@ -222,8 +268,8 @@ function buildPipelineSummary_(ss, cfg, listColumn) {
 }
 
 /** Every won deal, newest close date first. */
-function buildWonList_(ss, cfg) {
-  const sheet = prepareReport_(ss, cfg, "closed_won", WON_COLUMNS.map(c => [c[1], c[2]]));
+function buildWonList_(ss, cfg, lists) {
+  const sheet = prepareReport_(ss, cfg, lists, "closed_won", WON_COLUMNS.map(c => [c[1], c[2]]));
   const fields = WON_COLUMNS.map(c => c[0]);
   const block = "{" + fields.map(field => masterRange_(cfg, field)).join(",") + "}";
   sheet.getRange(Number(cfg.layout.first_data_row), 1).setFormula(
@@ -236,16 +282,15 @@ function buildWonList_(ss, cfg) {
  * Won deals whose contract ends within the renewal window, soonest first.
  * The contract end date comes from the delivery tab, matched by deal ID.
  */
-function buildRenewals_(ss, cfg) {
+function buildRenewals_(ss, cfg, lists) {
   const columns = RENEWAL_FIRST_COLUMNS.concat(RENEWAL_DEAL_COLUMNS.map(c => [c[1], c[2]]));
-  const sheet = prepareReport_(ss, cfg, "renewals", columns);
-  const delivery = roleSheet_(ss, cfg, "delivery_tracker");
-  const column = heading => rangeText_(cfg, neededColumn_(delivery, cfg, heading), cfg.tabs.delivery_tracker);
+  const sheet = prepareReport_(ss, cfg, lists, "renewals", columns);
+  const onDelivery = key => rangeText_(cfg, lists.delivery[key], cfg.tabs.delivery_tracker);
   const id = masterRange_(cfg, "deal_id"), window = renewalWindow_(cfg);
   const block = "{end_dates,days_to_end," + RENEWAL_DEAL_COLUMNS.map(c => masterRange_(cfg, c[0])).join(",") + "}";
 
   sheet.getRange(Number(cfg.layout.first_data_row), 1).setFormula(
-    "=LET(end_dates,ARRAYFORMULA(IFNA(VLOOKUP(" + id + ",{" + column("deal_id") + "," + column("contract_end_date")
+    "=LET(end_dates,ARRAYFORMULA(IFNA(VLOOKUP(" + id + ",{" + onDelivery("id") + "," + onDelivery("end")
     + "},2,FALSE),\"\")),"
     + "days_to_end,ARRAYFORMULA(IFERROR(DATEVALUE(end_dates)-" + demoDate_(cfg) + ",\"\")),"
     + "IFNA(SORT(FILTER(" + block + "," + masterRange_(cfg, "status") + "=" + formulaText_(cfg.rules.status_won)
@@ -255,14 +300,18 @@ function buildRenewals_(ss, cfg) {
   dataColumn_(sheet, cfg, columns.length).setNumberFormat("#,##0");
 }
 
-/** The columns of the delivery tab that formulas need. start = 0 until the reports are placed. */
-function deliveryColumns_(sheet, cfg) {
+/**
+ * The columns of the delivery tab that formulas need. start = the first calculated
+ * column: where it is, or the first free column when the reports are new.
+ */
+function readDeliveryColumns_(ss, cfg) {
+  const sheet = roleSheet_(ss, cfg, "delivery_tracker"), headings = headings_(sheet, cfg);
   return {
-    id: neededColumn_(sheet, cfg, "deal_id"),
-    due: neededColumn_(sheet, cfg, "delivery_due_date"),
-    end: neededColumn_(sheet, cfg, "contract_end_date"),
-    status: neededColumn_(sheet, cfg, "delivery_status"),
-    start: headingColumn_(sheet, cfg, DELIVERY_HEADINGS[0])
+    id: headings.need("deal_id"),
+    due: headings.need("delivery_due_date"),
+    end: headings.need("contract_end_date"),
+    status: headings.need("delivery_status"),
+    start: headings.find(DELIVERY_HEADINGS[0]) || sheet.getLastColumn() + 1
   };
 }
 
@@ -272,12 +321,11 @@ function deliveryColumns_(sheet, cfg) {
  * Why: the typed columns stay exactly as the admin team typed them. The script writes
  * only to the calculated columns and the count line.
  */
-function buildDeliveryViews_(ss, cfg) {
+function buildDeliveryViews_(ss, cfg, lists) {
   const sheet = roleSheet_(ss, cfg, "delivery_tracker");
-  const at = deliveryColumns_(sheet, cfg);
-  const start = at.start || sheet.getLastColumn() + 1;
+  const at = lists.delivery, start = at.start;
   const first = Number(cfg.layout.first_data_row), headerRow = Number(cfg.layout.header_row);
-  ensureSize_(sheet, roleSheet_(ss, cfg, "master").getMaxRows(), start + DELIVERY_WIDTH - 1);
+  ensureSize_(sheet, lists.masterRows, start + DELIVERY_WIDTH - 1);
   sheet.getRange(headerRow, start, sheet.getMaxRows() - headerRow + 1, DELIVERY_WIDTH).clearContent();
 
   const missingStart = start + DELIVERY_HEADINGS.length + 1;
@@ -303,19 +351,17 @@ function buildDeliveryViews_(ss, cfg) {
     const width = i === 0 ? DELIVERY_HEADINGS.length : MISSING_HEADINGS.length;
     sheet.getRange(headerRow, from, 1, width).setFontWeight("bold").setWrap(true);
   });
-  writeDeliveryCounts_(ss, cfg, sheet, at, start, missingStart);
+  writeDeliveryCounts_(cfg, sheet, lists, missingStart);
 }
 
 /** The count line on the delivery tab: each status, then overdue and won deals with no row. */
-function writeDeliveryCounts_(ss, cfg, sheet, at, start, missingStart) {
+function writeDeliveryCounts_(cfg, sheet, lists, missingStart) {
+  const at = lists.delivery, start = at.start;
   const bannerRow = Number(cfg.layout.banner_row), from = Number(cfg.layout.totals_column);
   const first = Number(cfg.layout.first_data_row);
-  const lists = roleSheet_(ss, cfg, "admin_lists");
-  const choices = dataColumn_(lists, cfg, neededColumn_(lists, cfg, "Delivery status")).getValues()
-    .map(row => String(row[0]).trim()).filter(Boolean);
   const count = (column, text) => "=COUNTIF(" + rangeText_(cfg, column) + "," + formulaText_(text) + ")";
 
-  const pairs = choices.map(choice => [choice, count(at.status, choice)]).concat([
+  const pairs = lists.deliveryStatuses.map(choice => [choice, count(at.status, choice)]).concat([
     [cfg.rules.delivery_overdue_text, count(start + DELIVERY_HEADINGS.length - 1, cfg.rules.delivery_overdue_text)],
     // "?*" counts the cells that hold some text
     ["Won, not on this tab", "=COUNTIF(" + rangeText_(cfg, missingStart) + ",\"?*\")"]
@@ -339,10 +385,9 @@ function writeDeliveryCounts_(ss, cfg, sheet, at, start, missingStart) {
  * formulas. "Expected" is worked out from the master list and "Actual" is read from the
  * report tab, so a report that loses a deal shows FAIL by itself.
  */
-function reportChecks_(ss, cfg, firstCheckRow) {
+function reportChecks_(cfg, lists, firstCheckRow) {
   const first = Number(cfg.layout.first_data_row);
-  const delivery = roleSheet_(ss, cfg, "delivery_tracker");
-  const at = deliveryColumns_(delivery, cfg);
+  const at = lists.delivery;
   const onDelivery = column => rangeText_(cfg, column, cfg.tabs.delivery_tracker);
   const missingIds = onDelivery(at.start + DELIVERY_HEADINGS.length + 1);
 
@@ -371,7 +416,7 @@ function reportChecks_(ss, cfg, firstCheckRow) {
     ["Every won deal has a delivery row or is listed as missing",
       "=COUNTIFS(" + status + "," + won + ")",
       "=SUMPRODUCT(" + wonOnDelivery + ")+COUNTIF(" + missingIds + ",\"?*\")"]
-  ].concat(performanceChecks_(ss, cfg));
+  ].concat(performanceChecks_(cfg, lists));
   return checks.map((check, i) => {
     const row = firstCheckRow + i;
     return [check[0], check[1], check[2], "=IF(B" + row + "=C" + row + ",\"PASS\",\"FAIL\")"];

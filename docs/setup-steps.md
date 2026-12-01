@@ -76,7 +76,7 @@ The numbers on the report tabs are formulas that read `All Deals`, so they follo
 
 ## 5. Try the live updating
 
-1. **Change a probability.** On a region tab, change an open deal's `Close probability (%)` to 90. The region tab re-sorts, and `All Deals` shows the new value and position. The `All Deals` top line ends with how long the script took, for example `(update took 6.2 s)`. Google can add a short wait before the script starts. Point at that top cell to see a note with the time taken by each part, and how many rows were rewritten.
+1. **Change a probability.** On a region tab, change an open deal's `Close probability (%)` to 90. The region tab re-sorts, and `All Deals` shows the new value and position. The `All Deals` top line ends with how long the script took, for example `(update took 6.2 s)`. Google can add a short wait before the script starts. Point at that top cell to see a note with the time taken by each part, and how many rows were rewritten. After **Refresh now** or an edit on `Config`, the note also has one line for each report, then a line that adds the report lines up. Google calculates while the script works, so some of one report's time can show on a later line.
 2. **Open the source.** On `All Deals`, click **Open row**. It jumps to that deal on its region tab.
 3. **Type a note** in the `Note` column of `All Deals`. A message says it was saved. Check the `Notes` tab.
 4. **Move that deal.** Change its probability on the region tab. The note moves with the deal.
@@ -103,7 +103,7 @@ After you edit deals, two checks about planted problems may show FAIL. That is e
 - **No Deal Board menu:** reload the Sheet's browser tab.
 - **A deal value or total shows an old or typed number:** choose **Deal Board > Refresh now**. It puts the formulas back.
 - **A report tab shows `#REF!`, a blank or a typed number:** choose **Deal Board > Refresh now**.
-- **A report check shows FAIL:** the report does not agree with `All Deals`. Choose **Refresh now**. If it still fails, send a screenshot. A message "The list was updated, but the report tabs were not" says what to fix.
+- **A report check shows FAIL:** the report does not agree with `All Deals`. Choose **Refresh now**. If it still fails, send a screenshot. A message "The list was updated, but the report tabs were not" says what to fix. Until it is fixed, no report is rewritten: each keeps the formulas it had.
 - **Changed a colour or limit on `Config`:** choose **Deal Board > Apply colours and drop-downs**.
 
 ## Limits

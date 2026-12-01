@@ -49,31 +49,35 @@ function monthBlockStarts_() {
 
 /** The salespeople: where their columns are, and the sheet row of each one who has a name. */
 function salesPeople_(ss, cfg) {
-  const sheet = roleSheet_(ss, cfg, "salespeople");
+  const sheet = roleSheet_(ss, cfg, "salespeople"), headings = headings_(sheet, cfg);
   const first = Number(cfg.layout.first_data_row);
   const columns = {
-    id: neededColumn_(sheet, cfg, "salesperson_id"),
-    name: neededColumn_(sheet, cfg, "salesperson_name"),
-    region: neededColumn_(sheet, cfg, "region_id")
+    id: headings.need("salesperson_id"),
+    name: headings.need("salesperson_name"),
+    region: headings.need("region_id")
   };
-  const names = dataColumn_(sheet, cfg, columns.name).getValues();
-  const rows = names.map((r, i) => (String(r[0]).trim() === "" ? 0 : first + i)).filter(Boolean);
+  const rows = columnTexts_(sheet, cfg, columns.name).map((name, i) => (name === "" ? 0 : first + i)).filter(Boolean);
   if (rows.length === 0) throw new Error("The tab '" + cfg.tabs.salespeople + "' has no salespeople.");
   const cell = (key, row) => tabRef_(cfg.tabs.salespeople) + "$" + columnLetter_(columns[key]) + "$" + row;
   return { rows: rows, cell: cell, names: rangeText_(cfg, columns.name, cfg.tabs.salespeople) };
 }
 
-/** The months that have targets, oldest first, as text such as "2026-03". */
-function targetMonths_(ss, cfg) {
-  const sheet = roleSheet_(ss, cfg, "targets");
-  const column = neededColumn_(sheet, cfg, "month");
-  const months = dataColumn_(sheet, cfg, column).getValues().map(r => String(r[0]).trim())
-    .filter(text => /^\d{4}-\d{2}$/.test(text));
+/**
+ * The targets: the months that have one, oldest first, as text such as "2026-03", the
+ * columns as formulas write them, and the cells a month drop-down reads.
+ */
+function readTargets_(ss, cfg) {
+  const sheet = roleSheet_(ss, cfg, "targets"), headings = headings_(sheet, cfg);
+  const monthColumn = headings.need("month");
+  const range = heading => rangeText_(cfg, headings.need(heading), cfg.tabs.targets);
+  const ids = range("salesperson_id"), monthTexts = range("month"), values = range("target_value");
+  const months = columnTexts_(sheet, cfg, monthColumn).filter(text => /^\d{4}-\d{2}$/.test(text));
   const different = months.filter((m, i) => months.indexOf(m) === i).sort();
   if (different.length === 0) {
     throw new Error("The tab '" + cfg.tabs.targets + "' has no month written like 2026-03.");
   }
-  return different;
+  return { months: different, ids: ids, monthTexts: monthTexts, values: values,
+    monthCells: dataColumn_(sheet, cfg, monthColumn) };
 }
 
 /** A formula that shows the name of a salesperson's region, from the region list. */
@@ -107,10 +111,10 @@ function monthListFormula_(cfg) {
 }
 
 /** One row for each salesperson and month, the counted block, and the month list. */
-function buildMonthlyResults_(ss, cfg, listColumn) {
+function buildMonthlyResults_(ss, cfg, lists) {
   const columns = MONTH_COLUMNS.concat([GAP_COLUMN], COUNTED_COLUMNS, [GAP_COLUMN], MONTH_LIST_COLUMNS);
-  const sheet = prepareReport_(ss, cfg, "monthly_results", columns);
-  const people = salesPeople_(ss, cfg), months = targetMonths_(ss, cfg);
+  const sheet = prepareReport_(ss, cfg, lists, "monthly_results", columns);
+  const people = lists.people, months = lists.targets.months;
   const first = Number(cfg.layout.first_data_row), count = months.length * people.rows.length;
   ensureSize_(sheet, first + count, columns.length);
 
@@ -121,10 +125,8 @@ function buildMonthlyResults_(ss, cfg, listColumn) {
     values = listRange(4);
   const isNew = formulaText_(cfg.rules.tag_new);
 
-  const targets = roleSheet_(ss, cfg, "targets");
-  const targetRange = heading => rangeText_(cfg, neededColumn_(targets, cfg, heading), cfg.tabs.targets);
-  const targetIds = targetRange("salesperson_id"), targetMonthTexts = targetRange("month");
-  const targetValues = targetRange("target_value");
+  const targetIds = lists.targets.ids, targetMonthTexts = lists.targets.monthTexts;
+  const targetValues = lists.targets.values;
 
   const monthValues = [], formulas = [];
   months.forEach(month => {
@@ -134,7 +136,7 @@ function buildMonthlyResults_(ss, cfg, listColumn) {
       monthValues.push([month]);
       formulas.push([
         "=" + people.cell("name", personRow),
-        regionNameFormula_(cfg, people.cell("region", personRow), listColumn),
+        regionNameFormula_(cfg, people.cell("region", personRow), lists.regionColumn),
         "=COUNTIFS(" + keys + "," + key + ")",
         "=SUMIFS(" + values + "," + keys + "," + key + ")",
         "=SUMPRODUCT((" + targetIds + "=" + people.cell("id", personRow) + ")*(" + targetMonthTexts + "=$A" + row
@@ -193,16 +195,23 @@ function buildMonthlyResults_(ss, cfg, listColumn) {
 // The two rankings
 // ---------------------------------------------------------------------------
 
+/** The month a ranking shows now, or "" when it has none yet. */
+function pickedMonth_(ss, cfg, role) {
+  const sheet = roleSheet_(ss, cfg, role), column = Number(cfg.layout.totals_column) + 1;
+  if (column > sheet.getMaxColumns()) return "";
+  return String(sheet.getRange(Number(cfg.layout.banner_row), column).getValue()).trim();
+}
+
 /**
  * The month a ranking shows, chosen from a drop-down on the banner row. A month that
  * was chosen earlier stays. Otherwise it is the month of the demo's today.
  */
-function placeMonthPicker_(ss, cfg, sheet) {
+function placeMonthPicker_(cfg, sheet, lists, role) {
   const row = Number(cfg.layout.banner_row), column = Number(cfg.layout.totals_column);
-  const months = targetMonths_(ss, cfg);
+  const months = lists.targets.months;
   ensureSize_(sheet, 0, column + 1);
   const cell = sheet.getRange(row, column + 1);
-  const before = String(cell.getValue()).trim();
+  const before = lists.pickedMonths[role];
   const today = cfg.layout.demo_today.slice(0, 7);
   const month = months.indexOf(before) !== -1 ? before
     : months.indexOf(today) !== -1 ? today : months[months.length - 1];
@@ -210,9 +219,8 @@ function placeMonthPicker_(ss, cfg, sheet) {
   sheet.getRange(row, column).setValue(PICKER_LABEL).setFontWeight("bold").setHorizontalAlignment("right");
   cell.setNumberFormat("@").setValue(month);
   cell.setFontWeight("bold").setBackground(cfg.look.input_fill).setNote("Pick a month from the list.");
-  const targets = roleSheet_(ss, cfg, "targets");
   cell.setDataValidation(SpreadsheetApp.newDataValidation()
-    .requireValueInRange(dataColumn_(targets, cfg, neededColumn_(targets, cfg, "month")), true)
+    .requireValueInRange(lists.targets.monthCells, true)
     .setAllowInvalid(false).build());
   return "$" + columnLetter_(column + 1) + "$" + row;
 }
@@ -222,9 +230,9 @@ function placeMonthPicker_(ss, cfg, sheet) {
  * source = the columns of the results by month to show: name, region, wins, value, and
  * any more that follow.
  */
-function buildRanking_(ss, cfg, role, columns, source) {
-  const sheet = prepareReport_(ss, cfg, role, columns);
-  const month = placeMonthPicker_(ss, cfg, sheet);
+function buildRanking_(ss, cfg, lists, role, columns, source) {
+  const sheet = prepareReport_(ss, cfg, lists, role, columns);
+  const month = placeMonthPicker_(cfg, sheet, lists, role);
   const first = Number(cfg.layout.first_data_row);
   sheet.getRange(first, 2).setFormula("=IFNA(SORT(FILTER(" + source + "," + rangeText_(cfg, 1, cfg.tabs.monthly_results)
     + "=" + month + "),4,FALSE,3,FALSE,1,TRUE),\"\")");
@@ -241,16 +249,16 @@ function monthBlock_(cfg, fromHeading, toHeading) {
     + letter(toHeading);
 }
 
-function buildLeaderboard_(ss, cfg) {
-  const sheet = buildRanking_(ss, cfg, "monthly_leaderboard", LEADERBOARD_COLUMNS,
+function buildLeaderboard_(ss, cfg, lists) {
+  const sheet = buildRanking_(ss, cfg, lists, "monthly_leaderboard", LEADERBOARD_COLUMNS,
     monthBlock_(cfg, "Salesperson", "% of target"));
   ["Wins", "Won value", "Target"].forEach(heading =>
     dataColumn_(sheet, cfg, placeOf_(LEADERBOARD_COLUMNS, heading)).setNumberFormat("#,##0"));
   dataColumn_(sheet, cfg, placeOf_(LEADERBOARD_COLUMNS, "% of target")).setNumberFormat("0%");
 }
 
-function buildNewClientRanking_(ss, cfg) {
-  const sheet = buildRanking_(ss, cfg, "new_client_ranking", NEW_RANKING_COLUMNS, "{"
+function buildNewClientRanking_(ss, cfg, lists) {
+  const sheet = buildRanking_(ss, cfg, lists, "new_client_ranking", NEW_RANKING_COLUMNS, "{"
     + monthBlock_(cfg, "Salesperson", "Region") + "," + monthBlock_(cfg, "New account wins", "New account won value")
     + "}");
   ["New account wins", "New account won value"].forEach(heading =>
@@ -264,28 +272,26 @@ function buildNewClientRanking_(ss, cfg) {
 /** The sheet row of each product that has a name, and the cell that holds the name. */
 function productList_(ss, cfg) {
   const sheet = roleSheet_(ss, cfg, "products");
-  const column = neededColumn_(sheet, cfg, "product_name");
+  const column = headings_(sheet, cfg).need("product_name");
   const first = Number(cfg.layout.first_data_row);
-  const rows = dataColumn_(sheet, cfg, column).getValues()
-    .map((r, i) => (String(r[0]).trim() === "" ? 0 : first + i)).filter(Boolean);
+  const rows = columnTexts_(sheet, cfg, column).map((name, i) => (name === "" ? 0 : first + i)).filter(Boolean);
   if (rows.length === 0) throw new Error("The tab '" + cfg.tabs.products + "' has no products.");
   return rows.map(row => "=" + tabRef_(cfg.tabs.products) + "$" + columnLetter_(column) + "$" + row);
 }
 
 /** Where the total line and the product columns of the product report are. */
-function productReportPlaces_(ss, cfg) {
+function productReportPlaces_(cfg, lists) {
   const first = Number(cfg.layout.first_data_row);
-  const products = productList_(ss, cfg).length;
   // one row per salesperson, then the row for other owners, then the total
-  return { totalRow: first + salesPeople_(ss, cfg).rows.length + 1, firstProduct: 3, lastProduct: 2 + products };
+  return { totalRow: first + lists.people.rows.length + 1, firstProduct: 3, lastProduct: 2 + lists.products.length };
 }
 
 /** Won value for each salesperson and product, over all won deals. */
-function buildSalesByProduct_(ss, cfg, listColumn) {
-  const products = productList_(ss, cfg), people = salesPeople_(ss, cfg);
+function buildSalesByProduct_(ss, cfg, lists) {
+  const products = lists.products, people = lists.people;
   const columns = [["Salesperson", 220], ["Region", 120]].concat(products.map(() => ["", 150]),
     [["Total won value", 150]]);
-  const sheet = prepareReport_(ss, cfg, "sales_by_product", columns);
+  const sheet = prepareReport_(ss, cfg, lists, "sales_by_product", columns);
   const headerRow = Number(cfg.layout.header_row), first = Number(cfg.layout.first_data_row);
   // the product names follow the products tab by themselves
   sheet.getRange(headerRow, 3, 1, products.length).setFormulas([products]);
@@ -299,7 +305,7 @@ function buildSalesByProduct_(ss, cfg, listColumn) {
   const rows = people.rows.map((personRow, n) => {
     const name = "$A" + (first + n);
     return ["=" + people.cell("name", personRow),
-      regionNameFormula_(cfg, people.cell("region", personRow), listColumn)]
+      regionNameFormula_(cfg, people.cell("region", personRow), lists.regionColumn)]
       .concat(products.map((p, i) => "=SUMIFS(" + value + "," + owner + "," + name + "," + product + ","
         + productCell(i) + "," + status + "," + won + ")"),
       ["=SUMIFS(" + value + "," + owner + "," + name + "," + status + "," + won + ")"]);
@@ -330,7 +336,7 @@ function buildSalesByProduct_(ss, cfg, listColumn) {
 // ---------------------------------------------------------------------------
 
 /** [check, expected, actual] for these reports. reportChecks_ adds the PASS or FAIL. */
-function performanceChecks_(ss, cfg) {
+function performanceChecks_(cfg, lists) {
   const first = Number(cfg.layout.first_data_row);
   const status = masterRange_(cfg, "status"), type = masterRange_(cfg, "account_type");
   const value = masterRange_(cfg, "deal_value"), won = formulaText_(cfg.rules.status_won);
@@ -341,10 +347,10 @@ function performanceChecks_(ss, cfg) {
     return "=SUM(" + tabRef_(cfg.tabs.monthly_results) + "$" + column + "$" + first + ":$" + column + "$"
       + (first + COUNTED_ROWS.length - 2) + ")";
   };
-  const places = productReportPlaces_(ss, cfg);
+  const places = productReportPlaces_(cfg, lists);
   const productTotals = tabRef_(cfg.tabs.sales_by_product) + columnLetter_(places.firstProduct) + places.totalRow + ":"
     + columnLetter_(places.lastProduct) + places.totalRow;
-  const people = salesPeople_(ss, cfg);
+  const people = lists.people;
   const listed = tab => "COUNTIF(" + rangeText_(cfg, 2, tab) + ",\"?*\")";
 
   return [
