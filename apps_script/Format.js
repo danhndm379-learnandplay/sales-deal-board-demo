@@ -275,6 +275,8 @@ function styleSupportingTabs_(ss, cfg) {
     ["delivery_tracker", DELIVERY_HEADINGS[4], cfg.rules.delivery_overdue_text, look.bad_fill, look.bad_text],
     ["delivery_tracker", "delivery_status", "In progress", look.warn_fill, look.warn_text],
     ["delivery_tracker", "delivery_status", "Not started", look.muted_fill, look.muted_text],
+    ["lead_routing", "Result", cfg.rules.lead_routed_text, look.good_fill, look.good_text],
+    ["lead_routing", "Result", cfg.rules.lead_review_text, look.warn_fill, look.warn_text],
     ["accounts", "account_type", cfg.rules.tag_new, look.new_fill, look.new_text],
     ["products", "active", "No", look.muted_fill, look.muted_text]
   ];

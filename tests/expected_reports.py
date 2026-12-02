@@ -26,6 +26,16 @@ data row (row 3), except "Delivery counts", which is the banner row from column 
   "New Client Ranking 2026-11"   columns A to E, with that month picked in G1
 The two rankings have one name for each month. Only the months in the file are
 compared, but each ranking needs at least one.
+  "Account Summary"        columns A to N, the firms and the total row
+  "Hierarchy"              columns A to H, the groups, the firms with no group, the total
+  "Weekly Summary"         A to D from row 3: each kind of change
+  "Weekly Regions"         F to N from row 3: the counts by region, then the total
+  "Weekly List"            A to M from row 12: the deals that changed
+  "Lead Routing"           columns C to F: market, owner, result and reason
+  "Start Here"             columns A to B from row 3: the key figures
+  "Account View <firm> | measures"   A to B from row 3, with that firm picked in B3
+  "Account View <firm> | won"        D to H     "... | open"  J to O     "... | contacts"  Q to U
+Each Account View firm in the file is compared. At least one is needed.
 
 Uses only Python's built-in library.
 """
@@ -42,6 +52,16 @@ WINDOW_DAYS = 90
 UNASSIGNED = "UNASSIGNED"
 NOT_ON_LIST = "Not on the salesperson list"
 RANKINGS = ("Monthly Leaderboard", "New Client Ranking")
+NO_GROUP = "Firms with no parent and no subsidiaries"
+ANY = "<any value>"          # in a wanted row: this cell is not compared
+CHECK_COUNT = 27             # 9 checks worked out by the script and 18 by formulas
+LEAD_TEXT = {
+    "found": "Calling code {code} is on the calling codes tab",
+    "unknown": "Calling code {code} is not on the calling codes tab",
+    "short": "The phone number has fewer than {digits} digits",
+    "no_number": "The lead has no phone number",
+    "bad_json": "The lead is not valid JSON",
+}
 
 
 def read(name):
@@ -195,8 +215,212 @@ def performance_reports():
     return out
 
 
+
+def pct(value, whole, places):
+    """Value as a share of the whole, rounded half up, written like 5.4% or 35%."""
+    from decimal import Decimal, ROUND_HALF_UP
+    if not whole:
+        return ""
+    share = (Decimal(value) * 100 / Decimal(whole)).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+    return f"{share:.{places}f}%"
+
+
+def customer_figures():
+    """Every firm's won, open and spend figures, from the master list and the spend history."""
+    master = master_list()
+    firms = read("companies.csv")
+    by_name = {f["company_name"]: f["company_id"] for f in firms}
+    names = {f["company_id"]: f["company_name"] for f in firms}
+    won, opened = {}, {}
+    for f in firms:
+        won[f["company_id"]] = [0, 0]
+        opened[f["company_id"]] = [0, 0]
+    for d in master:
+        target = won if d["status"] == "Won" else opened if d["status"] == "Open" else None
+        if target is not None:
+            cell = target[by_name[d["account"]]]
+            cell[0] += 1
+            cell[1] += d["value"]
+    spend = {}
+    for s in read("spend_history.csv"):
+        spend.setdefault(s["company_id"], {})[int(s["year"])] = int(s["spend"])
+    years = sorted({int(s["year"]) for s in read("spend_history.csv")})
+    return firms, names, won, opened, spend, years
+
+
+def account_summary_rows():
+    firms, names, won, opened, spend, years = customer_figures()
+    rows = []
+    for f in firms:
+        i = f["company_id"]
+        per_year = [spend.get(i, {}).get(y, 0) for y in years]
+        total = sum(per_year)
+        rows.append([i, f["company_name"], names.get(f["parent_company_id"], ""), f["parent_company_id"],
+                     f["account_type"], won[i][0], won[i][1], opened[i][0], opened[i][1]] + per_year
+                    + [total, "Yes" if total > 0 and won[i][0] == 0 and opened[i][0] == 0 else ""])
+    sums = [sum(r[c] for r in rows) for c in range(5, 9 + len(years) + 1)]
+    return rows + [["Total", "", "", "", ""] + sums + [sum(r[-1] == "Yes" for r in rows)]]
+
+
+def group_rows():
+    firms, names, won, opened, spend, years = customer_figures()
+    parents = sorted({f["parent_company_id"] for f in firms if f["parent_company_id"]})
+    total_won = sum(v[1] for v in won.values())
+    rows = []
+    for p in parents:
+        subs = [f["company_id"] for f in firms if f["parent_company_id"] == p]
+        own, sub_won = won[p][1], sum(won[s][1] for s in subs)
+        group_open = opened[p][1] + sum(opened[s][1] for s in subs)
+        rows.append([p, names[p], len(subs), own, sub_won, own + sub_won, group_open, pct(own + sub_won, total_won, 1)])
+    alone = [f["company_id"] for f in firms if not f["parent_company_id"] and f["company_id"] not in parents]
+    a_won = sum(won[a][1] for a in alone)
+    a_open = sum(opened[a][1] for a in alone)
+    rows.append(["", NO_GROUP, len(alone), a_won, 0, a_won, a_open, pct(a_won, total_won, 1)])
+    body = rows
+    rows = rows + [["", "Total", sum(r[2] for r in body[:-1])] + [sum(r[c] for r in body) for c in range(3, 7)]
+                   + [pct(sum(r[5] for r in body), total_won, 1)]]
+    return rows
+
+
+def account_view(name):
+    """The four blocks of the account view for one firm."""
+    firms, names, won, opened, spend, years = customer_figures()
+    master = master_list()
+    firm = next(f for f in firms if f["company_name"] == name)
+    i = firm["company_id"]
+    per_year = [spend.get(i, {}).get(y, 0) for y in years]
+    total = sum(per_year)
+    measures = [["Firm shown (pick one)", name], ["Company ID", i], ["Parent firm", names.get(firm["parent_company_id"], "")],
+                ["Account type", firm["account_type"]], ["Won deals", won[i][0]], ["Won value", won[i][1]],
+                ["Open deals", opened[i][0]], ["Open value", opened[i][1]]]
+    measures += [[f"Spend {y}", v] for y, v in zip(years, per_year)]
+    measures += [["Total spend", total], ["White space", "Yes" if total > 0 and won[i][0] == 0 and opened[i][0] == 0 else ""]]
+    mine = [d for d in master if d["account"] == name]
+    won_deals = sorted((d for d in mine if d["status"] == "Won"), key=lambda d: d["id"])
+    won_deals.sort(key=lambda d: d["close"], reverse=True)
+    open_deals = sorted((d for d in mine if d["status"] == "Open"), key=lambda d: d["id"])
+    open_deals.sort(key=lambda d: d["probability"], reverse=True)
+    contacts = sorted((c for c in read("contacts.csv") if c["company_id"] == i), key=lambda c: c["contact_name"])
+    contacts.sort(key=lambda c: c["is_main_contact"], reverse=True)
+    return {
+        "measures": measures,
+        "won": [[d["id"], d["owner"], d["product"], d["value"], d["close"]] for d in won_deals],
+        "open": [[d["id"], d["owner"], d["product"], d["value"], d["probability"], d["close"]] for d in open_deals],
+        "contacts": [[c["contact_name"], c["job_role"], c["email"], c["phone"], c["is_main_contact"]] for c in contacts],
+    }
+
+
+def weekly_figures():
+    """What changed since last week: the five kinds of change and the list of deals."""
+    master = master_list()
+    this = {d["id"]: d for d in master}
+    last = {}
+    for r in read("deals_last_week.csv"):
+        last.setdefault(r["deal_id"], r)
+    regions = {r["region_id"]: r["region_name"] for r in read("regions.csv")}
+    rows = []
+    for i in sorted(set(this) | set(last)):
+        t, l = this.get(i), last.get(i)
+        added, removed = bool(t) and not l, bool(l) and not t
+        closed = bool(t and l) and l["status"] == "Open" and t["status"] in ("Won", "Lost")
+        value = bool(t and l) and int(l["deal_value"]) != t["value"]
+        prob = bool(t and l) and l["status"] == "Open" and t["status"] == "Open" and int(l["close_probability"]) != t["probability"]
+        if not (added or removed or closed or value or prob):
+            continue
+        rows.append({
+            "id": i, "region": t["region"] if t else regions[l["region_id"]],
+            "last_status": l["status"] if l else "", "this_status": t["status"] if t else "",
+            "last_prob": int(l["close_probability"]) if l else "", "this_prob": t["probability"] if t else "",
+            "last_value": int(l["deal_value"]) if l else "", "this_value": t["value"] if t else "",
+            "flags": [added, removed, closed, value, prob]})
+    return rows, this, last, regions
+
+
+def weekly_reports():
+    rows, this, last, regions = weekly_figures()
+    names = ["Added", "Removed", "Closed", "Value changed", "Probability changed"]
+    num = lambda v: v if isinstance(v, int) else 0
+    summary = []
+    for k, name in enumerate(names):
+        hit = [r for r in rows if r["flags"][k]]
+        summary.append([name, len(hit), sum(num(r["last_value"]) for r in hit), sum(num(r["this_value"]) for r in hit)])
+    table = []
+    for rid, region in regions.items():
+        mine = [r for r in rows if r["region"] == region]
+        counts = [sum(r["flags"][k] for r in mine) for k in range(5)]
+        open_last = sum(int(d["deal_value"]) for d in last.values() if d["region_id"] == rid and d["status"] == "Open")
+        open_this = sum(d["value"] for d in this.values() if d["region"] == region and d["status"] == "Open")
+        table.append([region] + counts + [open_last, open_this, open_this - open_last])
+    table.append(["Total"] + [sum(r[c] for r in table) for c in range(1, 9)])
+    listing = [[r["id"], r["region"], r["last_status"], r["this_status"], r["last_prob"], r["this_prob"], r["last_value"],
+                r["this_value"]] + ["Yes" if f else "" for f in r["flags"]] for r in rows]
+    return summary, table, listing
+
+
+def lead_rows():
+    people = {p["salesperson_id"]: p["salesperson_name"] for p in read("salespeople.csv")}
+    codes = {c["calling_code"]: c for c in read("calling_codes.csv")}
+    out = []
+    for lead in json.loads((DATA / "sample_leads.json").read_text(encoding="utf-8")):
+        digits = "".join(ch for ch in str(lead.get("phone") or "") if ch.isdigit())
+        if not digits:
+            out.append(["", "", "Needs review", LEAD_TEXT["no_number"]])
+        elif len(digits) < 5:
+            out.append(["", "", "Needs review", LEAD_TEXT["short"].format(digits=5)])
+        elif digits[:5] not in codes:
+            out.append(["", "", "Needs review", LEAD_TEXT["unknown"].format(code=digits[:5])])
+        else:
+            c = codes[digits[:5]]
+            out.append([c["market"], people[c["owner_salesperson_id"]], "Routed", LEAD_TEXT["found"].format(code=digits[:5])])
+    return out
+
+
+def start_here_figures():
+    master = master_list()
+    won = [d for d in master if d["status"] == "Won"]
+    won_value = sum(d["value"] for d in won)
+    new_value = sum(d["value"] for d in won if d["type"] == "New")
+    pipeline = expected_reports_core()["Pipeline Summary"][-1]
+    delivery = expected_reports_core()["Delivery counts"][0]
+    summary, table, listing = weekly_reports()
+    white = account_summary_rows()[-1][-1]
+    return [["Deals on the board", len(master)], ["Open pipeline value", pipeline[2]],
+            ["Open pipeline, weighted by close probability", pipeline[3]], ["Won value", won_value],
+            ["Share of won value from new accounts", pct(new_value, won_value, 0)],
+            ["Contracts ending in the next 90 days", len(expected_reports_core()["Renewals"])],
+            ["Delivery jobs overdue", delivery[delivery.index("Overdue") + 1]], ["White-space firms", white],
+            ["Deals that changed since last week", len(listing)],
+            ["Checks passing", f"{CHECK_COUNT} of {CHECK_COUNT}"]]
+
+
 def expected_reports():
     """Every report table, keyed by the names listed at the top of this file."""
+    out = expected_reports_core()
+    out.update(performance_reports())
+    out["Account Summary"] = account_summary_rows()
+    out["Hierarchy"] = group_rows()
+    summary, table, listing = weekly_reports()
+    out["Weekly Summary"], out["Weekly Regions"], out["Weekly List"] = summary, table, listing
+    out["Lead Routing"] = lead_rows()
+    out["Start Here"] = start_here_figures()
+    master = master_list()
+    won_value = sum(d["value"] for d in master if d["status"] == "Won")
+    open_value = sum(d["value"] for d in master if d["status"] == "Open")
+    changes = sum(row[1] for row in summary)
+    out["Checks"] = out["Checks"] + [
+        ["Account summary: the firms add up to the won value", won_value, won_value, "PASS"],
+        ["Account summary: the firms add up to the open value", open_value, open_value, "PASS"],
+        # the numbers depend on which firm is picked, so only the result is compared
+        ["Account view: the chosen firm agrees with the account summary", ANY, ANY, "PASS"],
+        ["Parent groups: the groups and the other firms add up to the won value", won_value, won_value, "PASS"],
+        ["Weekly comparison: the region table adds up to the change counts", changes, changes, "PASS"],
+        ["Weekly comparison: this week's open value agrees with the pipeline", open_value, open_value, "PASS"],
+        ["Lead routing: every lead has a result", len(out["Lead Routing"]), len(out["Lead Routing"]), "PASS"]]
+    return out
+
+
+def expected_reports_core():
+    """The first report tables: pipeline, won deals, renewals, delivery and their checks."""
     master = master_list()
     by_id = {d["id"]: d for d in master}
     won = [d for d in master if d["status"] == "Won"]
@@ -284,7 +508,6 @@ def expected_reports():
         ["Both rankings list every salesperson for the chosen month", people * 2, people * 2],
     ]
     out["Checks"] = [row + ["PASS"] for row in out["Checks"]]
-    out.update(performance_reports())
     return out
 
 
@@ -315,6 +538,12 @@ def plain_rows(rows):
 
 
 def same(a, b):
+    if a == ANY:
+        return True
+    # a share written like 5.4%, against a share read as a plain fraction such as 0.054
+    if isinstance(a, str) and a.endswith("%") and isinstance(b, float):
+        places = len(a.rstrip("%").partition(".")[2])
+        return abs(float(a.rstrip("%")) / 100 - b) <= 0.5 * 10 ** -(places + 2) + 1e-9
     if isinstance(a, float) and isinstance(b, float):
         return abs(a - b) < 0.5
     return a == b
@@ -345,6 +574,20 @@ def compare(path):
         if not any(name.startswith(ranking + " ") for name in live):
             print(f"FAIL  {ranking}: no month of it is in the file")
             failed += 1
+    views = [name for name in live if name.startswith("Account View ")]
+    if not views:
+        print("FAIL  Account View: no firm of it is in the file")
+        failed += 1
+    for name in views:
+        firm, part = name[len("Account View "):].rsplit(" | ", 1)
+        found = differences(name, account_view(firm)[part], live[name])
+        if found:
+            failed += 1
+            print(f"FAIL  {name}: {len(found)} differences")
+            for line in found[:5]:
+                print("      " + line)
+        else:
+            print(f"PASS  {name}: {len(plain_rows(account_view(firm)[part]))} rows match")
     for name, wanted in expected.items():
         if name not in live and name.startswith(tuple(r + " " for r in RANKINGS)):
             continue              # a month that was not read from the Sheet
@@ -392,8 +635,29 @@ def summary():
         figures = [(r[4], r[3]) for r in board_rows]
         ties += sum(a[0] == b[0] for a, b in zip(figures, figures[1:]) if a[0] > 0)
     print(f"leaderboard: {len(months)} months; equal won values decided by wins or name: {ties}")
+    summary_rows = out["Account Summary"]
+    print(f"account summary: {len(summary_rows) - 1} firms, white space {summary_rows[-1][-1]}, "
+          f"won {summary_rows[-1][6]:,}, open {summary_rows[-1][8]:,}")
+    groups = out["Hierarchy"]
+    print(f"hierarchy: {len(groups) - 2} groups, groups plus other firms won {groups[-1][5]:,}")
+    weekly = {row[0]: row[1] for row in out["Weekly Summary"]}
+    print("weekly comparison: " + ", ".join(f"{v} {k.lower()}" for k, v in weekly.items()))
+    print("lead routing: " + ", ".join(f"{row[2]}" for row in out["Lead Routing"]))
     people_count = len(read("salespeople.csv"))
     checks = [
+        ("the firms add up to the won and the open value",
+         summary_rows[-1][6] == won_value and summary_rows[-1][8] == sum(d["value"] for d in master if d["status"] == "Open")),
+        ("61 firms, 10 of them white space, in 12 groups",
+         (len(summary_rows) - 1, summary_rows[-1][-1], len(groups) - 2) == (61, 10, 12)),
+        ("the groups and the other firms add up to the won value", groups[-1][5] == won_value),
+        ("the weekly counts are 11 added, 3 removed, 15 closed, 10 value, 25 probability",
+         [weekly[k] for k in ("Added", "Removed", "Closed", "Value changed", "Probability changed")] == [11, 3, 15, 10, 25]),
+        ("four leads are routed and two need review",
+         [row[2] for row in out["Lead Routing"]].count("Routed") == 4
+         and [row[2] for row in out["Lead Routing"]].count("Needs review") == 2),
+        ("the leads match the answers in lead_expected.csv",
+         all((row[0], row[2]) == (e["expected_market"], e["expected_result"])
+             for row, e in zip(out["Lead Routing"], read("lead_expected.csv")))),
         ("counted and left-out lines add up to all won deals, in all four columns",
          all(sum(r[i] for r in block[:-1]) == block[-1][i] for i in range(1, 5))),
         ("every month ranks every salesperson once",

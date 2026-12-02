@@ -198,7 +198,7 @@ function buildTabPlan_(tables, L) {
   });
 
   // the test leads: one row per lead, the whole lead kept as JSON text
-  const leadRows = loadSampleLeads_().map(lead => [lead.lead_id, JSON.stringify(lead)]);
+  const leadRows = loadSampleLeads_().map(lead => [lead.lead_id, JSON.stringify(lead), "", "", "", ""]);
   plan.push({
     name: tabName("lead_routing"), rowCount: leadRows.length,
     write: sheet => writeDataTab_(sheet, L, STARTER.leadHeaders, leadRows, { textColumns: [1, 2] })

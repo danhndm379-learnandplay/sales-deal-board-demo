@@ -54,7 +54,11 @@ function reportSteps_() {
     ["closed_won", buildWonList_, true], ["renewals", buildRenewals_, true],
     ["delivery_tracker", buildDeliveryViews_, false],
     ["monthly_results", buildMonthlyResults_, true], ["monthly_leaderboard", buildLeaderboard_, true],
-    ["new_client_ranking", buildNewClientRanking_, true], ["sales_by_product", buildSalesByProduct_, true]];
+    ["new_client_ranking", buildNewClientRanking_, true], ["sales_by_product", buildSalesByProduct_, true],
+    ["account_summary", buildAccountSummary_, true], ["account_view", buildAccountView_, true],
+    ["hierarchy", buildGroupReport_, true], ["weekly_comparison", buildWeeklyComparison_, true],
+    ["lead_routing", (ss, cfg, lists) => { writeLeadResults_(cfg, lists.leads); }, false],
+    ["start_here", buildStartHere_, true]];
 }
 
 const REPORTS_OLD_NOTE = "Settings changed: choose Deal Board > Refresh now to update this tab";
@@ -82,10 +86,10 @@ function tellReportsAreOld_(ss, cfg) {
  * timer = the update's stopwatch; each report gets its own line in the timing note.
  * Why: a problem on a report tab must not stop the master list from updating.
  */
-function placeReports_(ss, cfg, firstCheckRow, timer) {
+function placeReports_(ss, cfg, firstCheckRow, timer, extras) {
   const before = timer.mark();
   try {
-    const lists = readReportLists_(ss, cfg);
+    const lists = readReportLists_(ss, cfg, extras || {});
     timer.lap("Reports: reading their lists");
     reportSteps_().forEach(step => {
       step[1](ss, cfg, lists);
@@ -102,7 +106,7 @@ function placeReports_(ss, cfg, firstCheckRow, timer) {
 }
 
 /** Everything the report formulas need from other tabs, read once. */
-function readReportLists_(ss, cfg) {
+function readReportLists_(ss, cfg, extras) {
   const admin = roleSheet_(ss, cfg, "admin_lists"), adminHeadings = headings_(admin, cfg);
   return {
     masterRows: roleSheet_(ss, cfg, "master").getMaxRows(),
@@ -116,7 +120,13 @@ function readReportLists_(ss, cfg) {
     pickedMonths: {
       monthly_leaderboard: pickedMonth_(ss, cfg, "monthly_leaderboard"),
       new_client_ranking: pickedMonth_(ss, cfg, "new_client_ranking")
-    }
+    },
+    customers: readCustomerLists_(ss, cfg),
+    pickedFirm: pickedFirm_(ss, cfg),
+    defaultFirm: extras.defaultFirm || "",
+    week: readWeekLists_(ss, cfg),
+    leads: readLeadInput_(ss, cfg),
+    tabs: readTabList_(ss)
   };
 }
 
@@ -225,10 +235,10 @@ function prepareReport_(ss, cfg, lists, role, columns) {
  * Give the heading row the colour of its tab group, as set in Config.
  * Why: Refresh now can build a report that was not there when the colours were applied.
  */
-function colourHeadings_(sheet, cfg, role, width) {
+function colourHeadings_(sheet, cfg, role, width, row) {
   const group = TAB_GROUPS.filter(g => ruleList_(cfg.look["tabs_" + g]).indexOf(role) !== -1)[0];
   if (!group) return;
-  sheet.getRange(Number(cfg.layout.header_row), 1, 1, width).setBackground(cfg.look["colour_" + group])
+  sheet.getRange(row || Number(cfg.layout.header_row), 1, 1, width).setBackground(cfg.look["colour_" + group])
     .setFontColor(cfg.look.heading_text_colour).setFontWeight("bold").setWrap(true).setVerticalAlignment("middle");
 }
 
@@ -440,7 +450,8 @@ function reportChecks_(cfg, lists, firstCheckRow) {
     ["Every won deal has a delivery row or is listed as missing",
       "=COUNTIFS(" + status + "," + won + ")",
       "=SUMPRODUCT(" + wonOnDelivery + ")+COUNTIF(" + missingIds + ",\"?*\")"]
-  ].concat(performanceChecks_(cfg, lists));
+  ].concat(performanceChecks_(cfg, lists), customerChecks_(cfg, lists), weeklyChecks_(cfg, lists),
+    leadChecks_(cfg, lists));
   return checks.map((check, i) => {
     const row = firstCheckRow + i;
     return [check[0], check[1], check[2], "=IF(B" + row + "=C" + row + ",\"PASS\",\"FAIL\")"];

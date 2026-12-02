@@ -70,7 +70,8 @@ function refreshBoard_(ss, watch, rewriteAll, rebuildReports, settings) {
     let reports = null;
     if (rebuildReports) {
       timer.lap("Writing the issue list (" + rowsRewritten_(issueRows) + ")");
-      reports = placeReports_(ss, cfg, Number(cfg.layout.first_data_row) + checks.length, timer);
+      reports = placeReports_(ss, cfg, Number(cfg.layout.first_data_row) + checks.length, timer,
+        { defaultFirm: topWonFirm_(cfg, board.rows) });
     }
     // the report checks sit under the script's own checks. A normal update does not read
     // or write their rows. When the reports are rebuilt, all check rows are written

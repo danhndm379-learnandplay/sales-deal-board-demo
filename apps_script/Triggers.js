@@ -30,6 +30,14 @@ function onEdit(e) {
       handleMasterEdit_(ss, cfg, range);
       return;
     }
+    if (name === cfg.tabs.lead_routing || name === cfg.tabs.calling_codes) {
+      try {
+        routeLeads_(ss, cfg);
+      } catch (error) {
+        ss.toast("The leads were not routed: " + String(error.message || error).split("\n")[0], "Deal Board", 10);
+      }
+      return;
+    }
     const isRegion = cfg.regions.some(r => r.active === "Yes" && r.tab_name === name);
     const feedsTheBoard = [CONFIG_TAB_NAME, cfg.tabs.accounts, cfg.tabs.name_map, cfg.tabs.salespeople,
       cfg.tabs.notes].indexOf(name) !== -1;

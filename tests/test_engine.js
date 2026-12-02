@@ -12,6 +12,8 @@
  */
 
 const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
 const { makeEnv, readCsv, dataRows } = require("./test_setup.js");
 const { NOT_CALCULATED } = require("./mock_formulas.js");
 
@@ -124,9 +126,9 @@ test("the Issues tab lists exactly the planted problems, no more and no fewer", 
 test("all checks pass on the untouched demo data, and the totals match a separate sum", () => {
   const env = board();
   const all = records(env.tab("Checks"));
-  assert.strictEqual(all.length, 20);
+  assert.strictEqual(all.length, 27);
   all.slice(0, 9).forEach(c => assert.strictEqual(c.Result, "PASS", `${c.Check}: expected ${c.Expected}, got ${c.Actual}`));
-  // the eleven report checks are formulas that only Google can work out
+  // the eighteen report checks are formulas that only Google can work out, except lead routing, which the script works out
   all.slice(9).forEach(c => assert.strictEqual(c.Result, NOT_CALCULATED, c.Check));
   const total = expectedMaster().reduce((sum, d) => sum + Number(d.deal_value), 0);
   assert.strictEqual(master(env).reduce((sum, r) => sum + r["Deal value"], 0), total);
@@ -577,15 +579,16 @@ test("the banner says how long the update took, and its note times each part", (
   const env = board();
   tickingClock(env);
   env.api.refreshBoard();
-  assert.ok(String(env.tab("All Deals").get(1, 1)).endsWith("(update took 16.0 s)"), env.tab("All Deals").get(1, 1));
+  assert.ok(String(env.tab("All Deals").get(1, 1)).endsWith("(update took 22.0 s)"), env.tab("All Deals").get(1, 1));
   const reportTabs = ["Admin Lists", "Pipeline Summary", "Closed Won", "Renewals", "Delivery Tracker",
-    "Monthly Results", "Monthly Leaderboard", "New Client Ranking", "Sales by Product"];
+    "Monthly Results", "Monthly Leaderboard", "New Client Ranking", "Sales by Product", "Account Summary",
+    "Account View", "Hierarchy", "Weekly Comparison", "Lead Routing", "Start Here"];
   assert.deepStrictEqual(bannerNote(env).split("\n"), ["Time taken by the last update:",
     "Checking the settings: 1.0 s", "Reading the tabs: 1.0 s", "Working out the list: 1.0 s",
     "Writing the master list (900 rows rewritten): 1.0 s", "Writing the issue list (41 rows rewritten): 1.0 s",
     "Reports: reading their lists: 1.0 s"].concat(reportTabs.map(name => `Report ${name}: 1.0 s`), [
-    "All reports together (the report lines above, added up): 10.0 s",
-    "Writing the check list (20 rows rewritten): 1.0 s"]));
+    "All reports together (the report lines above, added up): 16.0 s",
+    "Writing the check list (27 rows rewritten): 1.0 s"]));
 });
 
 /** What the script asks the pretend Sheet for while it builds the reports and checks. */
@@ -620,8 +623,8 @@ test("the reports read each list once, before writing, and never read their chec
   const seen = watchReportReads(env, () => env.api.refreshBoard());
   assert.strictEqual(seen.readsAfterWrite, 0, JSON.stringify(seen));
   assert.strictEqual(seen.reportCheckReads, 0, JSON.stringify(seen));
-  // five heading rows, four lists and the month on each ranking
-  assert.strictEqual(seen.reads, 11, JSON.stringify(seen));
+  // heading rows, lists and the month or firm on each picker, each read once
+  assert.strictEqual(seen.reads, 19, JSON.stringify(seen));
 });
 
 test("the timing note says 1 row, and 0 rows or more than one say rows", () => {
@@ -850,7 +853,8 @@ test("real calendar days and plain names are judged correctly", () => {
 // Sheet can work the formulas out; tests/expected_reports.py has the answers.
 // ---------------------------------------------------------------------------
 const REPORT_TABS = ["Pipeline Summary", "Closed Won", "Renewals", "Delivery Tracker", "Monthly Results",
-  "Monthly Leaderboard", "New Client Ranking", "Sales by Product"];
+  "Monthly Leaderboard", "New Client Ranking", "Sales by Product", "Account Summary", "Account View", "Hierarchy",
+  "Weekly Comparison", "Lead Routing", "Start Here"];
 
 const letterOf = n => (n > 26 ? letterOf(Math.floor((n - 1) / 26)) : "") + String.fromCharCode(65 + ((n - 1) % 26));
 /** The master list column with this heading, as a formula writes it. */
@@ -975,7 +979,7 @@ test("the delivery tab keeps its typed columns and gains calculated ones beside 
   assert.ok(String(sheet.get(1, 1)).startsWith("Illustrative data"));
 });
 
-test("eleven report checks sit under the nine list checks, each comparing its own row", () => {
+test("eighteen report checks sit under the nine list checks, each comparing its own row", () => {
   const env = board();
   const sheet = env.tab("Checks");
   const rows = records(sheet).slice(9);
@@ -988,9 +992,16 @@ test("eleven report checks sit under the nine list checks, each comparing its ow
     "Month report: counted and left-out values add up to the won value",
     "Month report: counted and left-out new account wins add up to all of them",
     "The product columns add up to the won value",
-    "Both rankings list every salesperson for the chosen month"];
+    "Both rankings list every salesperson for the chosen month",
+    "Account summary: the firms add up to the won value",
+    "Account summary: the firms add up to the open value",
+    "Account view: the chosen firm agrees with the account summary",
+    "Parent groups: the groups and the other firms add up to the won value",
+    "Weekly comparison: the region table adds up to the change counts",
+    "Weekly comparison: this week's open value agrees with the pipeline",
+    "Lead routing: every lead has a result"];
   assert.deepStrictEqual(rows.map(r => r.Check), names);
-  for (let row = 12; row < 23; row++) {
+  for (let row = 12; row < 30; row++) {
     assert.strictEqual(formulaAt(sheet, row, 4), `=IF(B${row}=C${row},"PASS","FAIL")`);
     assert.ok(formulaAt(sheet, row, 2).startsWith("=") && formulaAt(sheet, row, 3).startsWith("="), "row " + row);
   }
@@ -1308,7 +1319,8 @@ test("each tab is read in one request, and a plain edit reads the settings once"
 
 const BANNER = "Illustrative data - every name and number in this Sheet is made up";
 const PREPARED_TABS = ["Pipeline Summary", "Closed Won", "Renewals", "Monthly Results", "Monthly Leaderboard",
-  "New Client Ranking", "Sales by Product"];
+  "New Client Ranking", "Sales by Product", "Account Summary", "Account View", "Hierarchy", "Weekly Comparison",
+  "Start Here"];
 
 test("an edit on Config updates the list but builds no report, and the report tabs say so", () => {
   const env = board();
@@ -1344,6 +1356,256 @@ test("a deal edit leaves the report tab banners as they are", () => {
   const deal = cleanOpenDeal(), region = regionNames[deal.region_id];
   typeInto(env, region, findDeal(env, region, deal.deal_id)._row, "Invoice number", "INV-Q");
   PREPARED_TABS.forEach(name => assert.strictEqual(env.tab(name).get(1, 1), BANNER, name));
+});
+
+// ---------------------------------------------------------------------------
+// Customer reports, weekly comparison, lead routing and the start tab
+// ---------------------------------------------------------------------------
+const firmRows = table("companies.csv");
+const leadExpected = table("lead_expected.csv");
+
+/** The firm with the most won value on the master list, then the first name. */
+function topFirmOf(env) {
+  const total = {};
+  master(env).filter(r => r.Status === "Won").forEach(r => { total[r.Account] = (total[r.Account] || 0) + r["Deal value"]; });
+  return Object.keys(total).sort((a, b) => total[b] - total[a] || (a < b ? -1 : 1))[0];
+}
+
+test("the account summary has one row for every firm, then a total", () => {
+  const env = board();
+  const sheet = env.tab("Account Summary");
+  assert.deepStrictEqual(rowTexts(sheet, 2, 1, 14), ["Company ID", "Company name", "Parent firm", "Parent ID", "Account type",
+    "Won deals", "Won value", "Open deals", "Open value", "Spend 2023", "Spend 2024", "Spend 2025", "Total spend",
+    "White space"]);
+  firmRows.forEach((firm, i) => {
+    assert.strictEqual(formulaAt(sheet, 3 + i, 1), `=Accounts!$A$${3 + i}`);
+    assert.strictEqual(formulaAt(sheet, 3 + i, 2), `=Accounts!$B$${3 + i}`);
+  });
+  const id = inMaster(env, "Account ID"), status = inMaster(env, "Status"), value = inMaster(env, "Deal value");
+  assert.strictEqual(formulaAt(sheet, 4, 3),
+    `=IFNA(VLOOKUP(Accounts!$C$4,{Accounts!$A$3:$A,Accounts!$B$3:$B},2,FALSE),"")`);
+  assert.strictEqual(formulaAt(sheet, 4, 6), `=COUNTIFS(${id},$A4,${status},"Won")`);
+  assert.strictEqual(formulaAt(sheet, 4, 7), `=SUMIFS(${value},${id},$A4,${status},"Won")`);
+  assert.strictEqual(formulaAt(sheet, 4, 9), `=SUMIFS(${value},${id},$A4,${status},"Open")`);
+  assert.strictEqual(formulaAt(sheet, 4, 11),
+    `=SUMIFS('Spend History'!$C$3:$C,'Spend History'!$A$3:$A,$A4,'Spend History'!$B$3:$B,2024)`);
+  assert.strictEqual(formulaAt(sheet, 4, 13), `=SUM(J4:L4)`);
+  assert.strictEqual(formulaAt(sheet, 4, 14), `=IF(AND(M4>0,F4=0,H4=0),"Yes","")`);
+  const total = 3 + firmRows.length;
+  assert.strictEqual(sheet.get(total, 1), "Total");
+  assert.deepStrictEqual([6, 7, 13, 14].map(c => formulaAt(sheet, total, c)),
+    [`=SUM(F3:F${total - 1})`, `=SUM(G3:G${total - 1})`, `=SUM(M3:M${total - 1})`, `=COUNTIF(N3:N${total - 1},"Yes")`]);
+  assert.strictEqual(sheet.getLastRow(), total);
+});
+
+test("the account view opens on the firm with the most won value and keeps the firm that was picked", () => {
+  const env = board();
+  const sheet = env.tab("Account View");
+  assert.strictEqual(sheet.get(3, 2), topFirmOf(env));
+  assert.strictEqual(sheet.formats.get("3,2"), "@");
+  const dropdown = sheet.validations.filter(v => v.range.r === 3 && v.range.c === 2)[0];
+  assert.ok(dropdown, "the firm has a drop-down");
+  assert.strictEqual(dropdown.rule.source.getSheet().getName(), "Accounts");
+  assert.strictEqual(dropdown.rule.source.getColumn(), columnNumber(env.tab("Accounts"), "Company name"));
+  assert.strictEqual(dropdown.rule.allowInvalid, false);
+  assert.deepStrictEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(r => sheet.get(r, 1)), ["Firm shown (pick one)",
+    "Company ID", "Parent firm", "Account type", "Won deals", "Won value", "Open deals", "Open value", "Spend 2023",
+    "Spend 2024", "Spend 2025", "Total spend", "White space"]);
+  const name = inMaster(env, "Account"), status = inMaster(env, "Status"), value = inMaster(env, "Deal value");
+  assert.strictEqual(formulaAt(sheet, 8, 2), `=SUMIFS(${value},${name},$B$3,${status},"Won")`);
+  assert.strictEqual(formulaAt(sheet, 11, 2),
+    `=SUMIFS('Spend History'!$C$3:$C,'Spend History'!$A$3:$A,$B$4,'Spend History'!$B$3:$B,2023)`);
+  assert.deepStrictEqual(rowTexts(sheet, 2, 4, 5), ["Won deal ID", "Owner", "Product", "Deal value", "Close date"]);
+  assert.ok(formulaAt(sheet, 3, 4).startsWith("=IFNA(SORT(FILTER({"), "the won list is one formula");
+  assert.ok(formulaAt(sheet, 3, 10).endsWith(`"Open"),5,FALSE,1,TRUE),"")`), "the open list is one formula");
+  assert.ok(formulaAt(sheet, 3, 17).includes("Contacts!$B$3:$B=$B$4"), "the contacts follow the company ID");
+  sheet.set(3, 2, "Dorvik Freight Pty Ltd");
+  env.api.refreshBoard();
+  assert.strictEqual(sheet.get(3, 2), "Dorvik Freight Pty Ltd", "Refresh now keeps the picked firm");
+  sheet.set(3, 2, "No such firm");
+  env.api.refreshBoard();
+  assert.strictEqual(sheet.get(3, 2), topFirmOf(env), "an unknown firm goes back to the top firm");
+});
+
+test("the parent groups list each parent once, then the firms with no group and a total", () => {
+  const env = board();
+  const sheet = env.tab("Hierarchy");
+  const parents = [...new Set(firmRows.map(f => f.parent_company_id).filter(Boolean))].sort();
+  assert.strictEqual(parents.length, 12);
+  parents.forEach((id, i) => {
+    const accountsRow = 3 + firmRows.findIndex(f => f.company_id === id);
+    assert.strictEqual(formulaAt(sheet, 3 + i, 1), `=Accounts!$A$${accountsRow}`);
+    assert.strictEqual(formulaAt(sheet, 3 + i, 4),
+      `=SUMIFS('Account Summary'!$G$3:$G$63,'Account Summary'!$A$3:$A$63,$A${3 + i})`);
+  });
+  assert.strictEqual(sheet.get(15, 2), "Firms with no parent and no subsidiaries");
+  // the account summary's own total row must not be counted as a firm
+  assert.ok(formulaAt(sheet, 15, 4).includes("'Account Summary'!$A$3:$A$63<>\"\""), formulaAt(sheet, 15, 4));
+  assert.ok(!/Account Summary'!\$[A-Z]\$3:\$[A-Z][,)*=<]/.test(formulaAt(sheet, 15, 4)), "no open-ended summary range");
+  assert.strictEqual(sheet.get(16, 2), "Total");
+  assert.deepStrictEqual([3, 4, 5, 6, 7].map(c => formulaAt(sheet, 16, c + 0)),
+    ["=SUM(C3:C14)", "=SUM(D3:D15)", "=SUM(E3:E15)", "=SUM(F3:F15)", "=SUM(G3:G15)"]);
+  assert.strictEqual(sheet.getLastRow(), 16);
+});
+
+test("the weekly comparison counts five kinds of change and lists the deals", () => {
+  const env = board();
+  const sheet = env.tab("Weekly Comparison");
+  assert.deepStrictEqual([3, 4, 5, 6, 7].map(r => sheet.get(r, 1)),
+    ["Added", "Removed", "Closed", "Value changed", "Probability changed"]);
+  assert.strictEqual(formulaAt(sheet, 3, 2), `=COUNTIF($I$12:$I,"Yes")`);
+  assert.strictEqual(formulaAt(sheet, 7, 2), `=COUNTIF($M$12:$M,"Yes")`);
+  assert.strictEqual(formulaAt(sheet, 5, 4), `=SUMIFS($H$12:$H,$K$12:$K,"Yes")`);
+  assert.deepStrictEqual(rowTexts(sheet, 2, 6, 9), ["Region", "Added", "Removed", "Closed", "Value changed",
+    "Probability changed", "Open value last week", "Open value this week", "Open value change"].slice(0, 9));
+  assert.strictEqual(sheet.get(9, 6), "Total");
+  assert.deepStrictEqual(rowTexts(sheet, 11, 1, 13), ["Deal ID", "Region", "Status last week", "Status this week",
+    "Probability last week", "Probability this week", "Value last week", "Value this week", "Added", "Removed",
+    "Closed", "Value changed", "Probability changed"]);
+  const formula = formulaAt(sheet, 12, 1);
+  assert.ok(formula.startsWith("=LET(ids,SORT(UNIQUE(FILTER({'All Deals'!$A$3:$A;'Last Week'!$A$3:$A},"), formula.slice(0, 120));
+  assert.ok(formula.includes(`isClosed,ARRAYFORMULA((lastStatus="Open")*((thisStatus="Won")+(thisStatus="Lost")))`));
+  assert.ok(formula.includes(`probMoved,ARRAYFORMULA((lastStatus="Open")*(thisStatus="Open")*(thisProb<>lastProb))`),
+    "a probability change counts only for deals open in both weeks");
+  assert.ok(formula.includes("{'Admin Lists'!$L$3:$L,'Admin Lists'!$M$3:$M}"), "removed deals find their region by ID");
+  assert.strictEqual(sheet.getLastRow(), 12, "one formula fills the list");
+});
+
+test("saving this week as last week copies the master list, and asks first", () => {
+  const answers = [];
+  const env = makeEnv(["Sheet1"], answers);
+  env.api.setupDemo();
+  env.tab = name => env.ss.getSheetByName(name);
+  const last = env.tab("Last Week");
+  const before = JSON.stringify(dataRows(last));
+  answers.push("NO");
+  env.api.saveWeekAsLastWeek();
+  assert.strictEqual(JSON.stringify(dataRows(last)), before, "no answer, no change");
+  assert.ok(env.ss.toasts.some(t => /Nothing was changed/.test(t)));
+  assert.strictEqual(env.alerts[env.alerts.length - 1].title, "Save this week as last week?");
+
+  env.api.saveWeekAsLastWeek();
+  const rows = records(last), now = master(env);
+  assert.strictEqual(rows.length, now.length);
+  const regionIds = Object.fromEntries(Object.entries(regionNames).map(([id, name]) => [name, id]));
+  now.forEach((deal, i) => {
+    const row = rows[i];
+    assert.strictEqual(row["Deal ID"], deal["Deal ID"]);
+    assert.strictEqual(row["Region ID"], regionIds[deal.Region]);
+    assert.strictEqual(row.Status, deal.Status);
+    assert.strictEqual(row["Close probability (%)"], deal["Close probability (%)"]);
+    assert.strictEqual(row["Deal value (calculated)"], deal["Deal value"]);
+    assert.strictEqual(row["Expected close date"], deal["Expected close date"]);
+  });
+  assert.ok(String(last.get(1, 1)).includes("Saved from the master list on "), last.get(1, 1));
+  assert.ok(env.ss.toasts.some(t => /Saved 900 deals as last week/.test(t)), env.ss.toasts.join(" | "));
+});
+
+test("lead routing gives the expected market, owner and result for the six test leads", () => {
+  const env = board();
+  const people = Object.fromEntries(table("salespeople.csv").map(p => [p.salesperson_id, p.salesperson_name]));
+  const rows = records(env.tab("Lead Routing"));
+  assert.strictEqual(rows.length, 6);
+  rows.forEach((row, i) => {
+    const want = leadExpected[i];
+    assert.strictEqual(row["Lead ID"], want.lead_id);
+    assert.strictEqual(row.Market, want.expected_market, want.lead_id);
+    assert.strictEqual(row.Owner, want.expected_owner ? people[want.expected_owner] : "", want.lead_id);
+    assert.strictEqual(row.Result, want.expected_result, want.lead_id);
+    assert.ok(row.Reason.length > 0, want.lead_id);
+  });
+  assert.strictEqual(rows.filter(r => r.Result === "Routed").length, 4);
+  assert.strictEqual(rows[4].Reason, "Calling code 99999 is not on the calling codes tab");
+  assert.strictEqual(rows[5].Reason, "The lead has no phone number");
+});
+
+test("a lead that cannot be read, or has a short number, goes to review with a reason", () => {
+  const env = board();
+  const sheet = env.tab("Lead Routing");
+  const edit = (row, text) => { sheet.set(row, 2, text); env.api.onEdit({ source: env.ss, range: sheet.getRange(row, 2, 1, 1) }); };
+  edit(3, "not json at all");
+  assert.deepStrictEqual([sheet.get(3, 3), sheet.get(3, 4), sheet.get(3, 5), sheet.get(3, 6)],
+    ["", "", "Needs review", "The lead is not valid JSON"]);
+  edit(3, "[1, 2]");
+  assert.strictEqual(sheet.get(3, 6), "The lead is not valid JSON", "a list is not a lead");
+  edit(3, '{"lead_id":"L01","phone":"+999"}');
+  assert.strictEqual(sheet.get(3, 6), "The phone number has fewer than 5 digits");
+  edit(3, '{"lead_id":"L01","phone":"(99,903) 12 34"}');
+  assert.deepStrictEqual([sheet.get(3, 3), sheet.get(3, 5)], ["Brightvale South", "Routed"].map((v, i) => i === 0
+    ? env.tab("Calling Codes").get(5, 2) : v), "brackets and commas are ignored");
+  edit(3, '{"lead_id":"L01","mobile":"99903 1234"}');
+  assert.strictEqual(sheet.get(3, 6), "The lead has no phone number", "the phone field comes from Config");
+});
+
+test("a new calling code, or a changed number of digits, changes where leads go", () => {
+  const env = board();
+  const codes = env.tab("Calling Codes"), leads = env.tab("Lead Routing");
+  assert.strictEqual(leads.get(7, 5), "Needs review");
+  const row = 3 + table("calling_codes.csv").length;
+  ["99999", "Test Market", "R01", "S01"].forEach((v, i) => codes.set(row, i + 1, v));
+  env.api.onEdit({ source: env.ss, range: codes.getRange(row, 1, 1, 4) });
+  assert.deepStrictEqual([leads.get(7, 3), leads.get(7, 4), leads.get(7, 5)], ["Test Market", "Lena Brenmarsh", "Routed"]);
+  const config = env.tab("Config");
+  let at = 1;
+  while (config.get(at, 1) !== "lead_code_digits") at++;
+  config.set(at, 2, "6");
+  env.api.onEdit({ source: env.ss, range: config.getRange(at, 2, 1, 1) });
+  env.api.refreshBoard();
+  assert.strictEqual(leads.get(3, 6), "Calling code 999040 is not on the calling codes tab");
+});
+
+test("editing a lead updates the lead tab only: the board and the reports are untouched", () => {
+  const env = board();
+  const banner = String(env.tab("All Deals").get(1, 1)), before = reportCells(env);
+  const sheet = env.tab("Lead Routing");
+  sheet.set(4, 2, '{"phone":"99901 5"}');
+  env.clock.now = "2026-12-09 09:00";
+  env.api.onEdit({ source: env.ss, range: sheet.getRange(4, 2, 1, 1) });
+  assert.strictEqual(String(env.tab("All Deals").get(1, 1)), banner);
+  assert.strictEqual(sheet.get(4, 5), "Routed");
+  const after = JSON.parse(reportCells(env)), was = JSON.parse(before);
+  assert.deepStrictEqual(after.filter((t, i) => i < after.length - 1 && JSON.stringify(t) !== JSON.stringify(was[i])).length,
+    REPORT_TABS.indexOf("Lead Routing") === -1 ? 0 : 1, "only the lead tab changed");
+});
+
+test("the start tab holds the key figures and a guide to every tab", () => {
+  const env = board();
+  const sheet = env.tab("Start Here");
+  assert.deepStrictEqual(rowTexts(sheet, 2, 1, 3), ["Key figure", "Value", "What it shows"]);
+  const labels = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(r => sheet.get(r, 1));
+  assert.deepStrictEqual(labels, ["Deals on the board", "Open pipeline value", "Open pipeline, weighted by close probability",
+    "Won value", "Share of won value from new accounts", "Contracts ending in the next 90 days", "Delivery jobs overdue",
+    "White-space firms", "Deals that changed since last week", "Checks passing"]);
+  assert.strictEqual(formulaAt(sheet, 4, 2), "='Pipeline Summary'!C9");
+  assert.strictEqual(formulaAt(sheet, 10, 2), "='Account Summary'!N64");
+  assert.strictEqual(formulaAt(sheet, 11, 2), `=COUNTIF('Weekly Comparison'!$A$12:$A,"?*")`);
+  assert.strictEqual(formulaAt(sheet, 12, 2), `=COUNTIF(Checks!$D$3:$D,"PASS")&" of "&COUNTIF(Checks!$D$3:$D,"?*")`);
+  // two bar charts made with formulas
+  const bars = [...sheet.cells.entries()].filter(([, v]) => v && v.formula && v.formula.startsWith("=SPARKLINE(")).length;
+  assert.strictEqual(bars, 6 + 6, "one bar for each region and each product");
+  // the guide: one line for every tab in the order of the Sheet, each with a link
+  const guide = [...sheet.cells.entries()].filter(([, v]) => v && v.formula && v.formula.startsWith("=HYPERLINK(\"#gid="));
+  assert.strictEqual(guide.length, 36);
+  const names = env.ss.getSheets().map(s => s.name);
+  guide.sort((a, b) => Number(a[0].split(",")[0]) - Number(b[0].split(",")[0])).forEach(([, v], i) =>
+    assert.ok(v.formula.endsWith(`,"${names[i]}")`), names[i]));
+  const row = Number(guide[names.indexOf("Pipeline Summary")][0].split(",")[0]);
+  assert.strictEqual(sheet.get(row, 2), "Deal lists");
+  assert.strictEqual(sheet.get(row, 3), "Open deals by region: how many, their value, and value times close probability");
+  assert.strictEqual(sheet.get(row + names.indexOf("Aldermoor") - names.indexOf("Pipeline Summary"), 3), "Where the deals of one region are typed in");
+});
+
+test("the settings for lead routing and the tab meanings are on the Config tab, not in the code", () => {
+  const env = board();
+  const rules = env.config.rules;
+  assert.strictEqual(rules.lead_phone_field, "phone");
+  assert.strictEqual(rules.lead_reason_bad_json, "The lead is not valid JSON");
+  assert.strictEqual(env.config.tabMeanings.start_here, "This page: key figures and a guide to every tab");
+  ["Leads.js", "StartHere.js", "Weekly.js", "AccountReports.js"].forEach(file => {
+    const code = fs.readFileSync(path.join(__dirname, "..", "apps_script", file), "utf8");
+    ["is not valid JSON", "has no phone number", "Needs review", "Routed"].forEach(words =>
+      assert.ok(!code.includes(words), `${file} must not hold the words '${words}'`));
+  });
 });
 
 // ---------------------------------------------------------------------------

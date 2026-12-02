@@ -25,35 +25,35 @@ const STARTER = {
 
   // [Tabs]: the name of each non-region tab
   tabs: [
-    ["master", "All Deals", "The combined list of every deal, built by the script"],
-    ["accounts", "Accounts", "Firms with parent firm and New or Existing tag"],
-    ["name_map", "Name Map", "Every typed company name and the firm it really is"],
+    ["master", "All Deals", "One combined list of every deal, built from the region tabs and sorted by close probability"],
+    ["accounts", "Accounts", "The firms, with parent firm and New or Existing tag"],
+    ["name_map", "Name Map", "Every way a firm's name was typed, and the firm it really is"],
     ["salespeople", "Salespeople", "The salespeople and their regions"],
-    ["notes", "Notes", "Deal notes, saved by deal ID"],
-    ["issues", "Issues", "Every problem the script finds in the region tabs"],
-    ["answer_key", "Answer Key", "The planted problems, used only to check the script"],
-    ["checks", "Checks", "Pass or fail results"],
-    ["start_here", "Start Here", "User guide and tab index"],
-    ["admin_lists", "Admin Lists", "The lists behind the drop-downs. Add or change a choice here"],
-    ["products", "Products", "Product list with category, list price and active flag"],
-    ["targets", "Targets", "Monthly target for each salesperson"],
-    ["delivery_tracker", "Delivery Tracker", "Contract dates and delivery follow-up for won deals"],
-    ["pipeline_summary", "Pipeline Summary", "Open deals by region"],
-    ["closed_won", "Closed Won", "List of won deals"],
-    ["renewals", "Renewals", "Contracts ending soon"],
-    ["monthly_results", "Monthly Results", "Salesperson results by month"],
-    ["monthly_leaderboard", "Monthly Leaderboard", "Ranking for a chosen month"],
-    ["new_client_ranking", "New Client Ranking", "Ranking on new accounts"],
-    ["sales_by_product", "Sales by Product", "Product by salesperson"],
+    ["notes", "Notes", "Deal notes, saved by deal ID so they stay with the deal"],
+    ["issues", "Issues", "Every data problem the script finds in the region tabs"],
+    ["answer_key", "Answer Key", "The planted mistakes, used only to test the script"],
+    ["checks", "Checks", "Pass or fail: every report is compared with the master list"],
+    ["start_here", "Start Here", "This page: key figures and a guide to every tab"],
+    ["admin_lists", "Admin Lists", "The choices behind the drop-down lists. Add a choice here and it appears in the drop-down"],
+    ["products", "Products", "The product list, with category, list price and active flag"],
+    ["targets", "Targets", "The monthly target for each salesperson"],
+    ["delivery_tracker", "Delivery Tracker", "Admin follow-up on won deals, with overdue jobs and won deals that have no row yet"],
+    ["pipeline_summary", "Pipeline Summary", "Open deals by region: how many, their value, and value times close probability"],
+    ["closed_won", "Closed Won", "Every won deal, newest close date first"],
+    ["renewals", "Renewals", "Won contracts that end soon"],
+    ["monthly_results", "Monthly Results", "Each salesperson by month: wins, won value and share of target"],
+    ["monthly_leaderboard", "Monthly Leaderboard", "The ranking of salespeople for a chosen month"],
+    ["new_client_ranking", "New Client Ranking", "The same ranking, counting only new accounts"],
+    ["sales_by_product", "Sales by Product", "Won value by salesperson and product"],
     ["contacts", "Contacts", "Made-up customer contacts"],
     ["spend_history", "Spend History", "Made-up yearly spend before the board started"],
-    ["account_summary", "Account Summary", "Every firm on one tab, with white space"],
-    ["account_view", "Account View", "One chosen firm"],
-    ["hierarchy", "Hierarchy", "Parent firms and subsidiaries"],
-    ["last_week", "Last Week", "Saved copy of last week's deals"],
-    ["weekly_comparison", "Weekly Comparison", "What changed since last week"],
-    ["calling_codes", "Calling Codes", "Made-up calling code, market and owner"],
-    ["lead_routing", "Lead Routing", "Test leads and where each one goes"]
+    ["account_summary", "Account Summary", "Every firm on one tab: won, open, spend by year, and white space"],
+    ["account_view", "Account View", "One chosen firm: totals, spend, deals and contacts"],
+    ["hierarchy", "Hierarchy", "Parent firms with their subsidiaries, and what each group is worth"],
+    ["last_week", "Last Week", "A saved copy of last week's deals"],
+    ["weekly_comparison", "Weekly Comparison", "What changed since last week: added, removed, closed, value or probability changed"],
+    ["calling_codes", "Calling Codes", "Made-up calling codes, with the market and owner for each"],
+    ["lead_routing", "Lead Routing", "Test leads, and where each one goes"]
   ],
 
   // The order of the tabs at the bottom of the Sheet, by role. "regions" = all region tabs.
@@ -85,10 +85,11 @@ const STARTER = {
 
   // Report tabs. Setup writes only the banner here; Reports.js then adds the headings and formulas.
   reportTabs: ["pipeline_summary", "closed_won", "renewals", "monthly_results", "monthly_leaderboard",
-    "new_client_ranking", "sales_by_product"],
+    "new_client_ranking", "sales_by_product", "account_summary", "account_view", "hierarchy", "weekly_comparison",
+    "start_here"],
 
   // Tabs that a later step builds. For now they hold only the banner and one line.
-  laterTabs: ["start_here", "account_summary", "account_view", "hierarchy", "weekly_comparison"],
+  laterTabs: [],
   laterTabText: "Built in a later step",
 
   // [Deal columns]: the columns of every region tab, in order. The script finds columns by header text.
@@ -177,7 +178,13 @@ const STARTER = {
     ["delivery_overdue_text", "Overdue", "Shown when a job is past its due date and not finished"],
     ["lead_code_digits", "5", "Lead routing: how many digits at the start of a phone number make the calling code"],
     ["lead_routed_text", "Routed", "Lead routing: the result when the calling code is found"],
-    ["lead_review_text", "Needs review", "Lead routing: the result when a person must check the lead"]
+    ["lead_review_text", "Needs review", "Lead routing: the result when a person must check the lead"],
+    ["lead_phone_field", "phone", "Lead routing: the field of the lead (JSON) that holds the phone number"],
+    ["lead_reason_found", "Calling code {code} is on the calling codes tab", "Lead routing: the reason when a lead is routed ({code} is filled in)"],
+    ["lead_reason_unknown", "Calling code {code} is not on the calling codes tab", "Lead routing: the reason when the code is not on the list"],
+    ["lead_reason_short", "The phone number has fewer than {digits} digits", "Lead routing: the reason when the number is too short"],
+    ["lead_reason_no_number", "The lead has no phone number", "Lead routing: the reason when the lead has no number"],
+    ["lead_reason_bad_json", "The lead is not valid JSON", "Lead routing: the reason when the lead cannot be read"]
   ],
 
   // [Sorting]: how All Deals is ordered (1 = first)
@@ -267,7 +274,7 @@ const STARTER = {
   probabilityChoices: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
 
   // Headers of the test leads tab (one lead per row, kept as JSON text)
-  leadHeaders: ["Lead ID", "Lead (JSON)"],
+  leadHeaders: ["Lead ID", "Lead (JSON)", "Market", "Owner", "Result", "Reason"],
 
   // Headers for tabs the script fills later (they only get headers at setup)
   placeholderHeaders: {

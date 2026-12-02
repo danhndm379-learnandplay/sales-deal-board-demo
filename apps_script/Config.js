@@ -25,7 +25,7 @@ const REQUIRED_TAB_ROLES = ["master", "accounts", "name_map", "salespeople", "no
   "spend_history", "account_summary", "account_view", "hierarchy", "last_week", "weekly_comparison", "calling_codes",
   "lead_routing"];
 // the master list columns that the report formulas read
-const REPORT_MASTER_FIELDS = ["deal_id", "region_name", "owner_name", "account_name", "account_type", "product",
+const REPORT_MASTER_FIELDS = ["deal_id", "region_name", "owner_name", "account_name", "account_id", "account_type", "product",
   "deal_value", "close_probability", "status", "expected_close_date", "billing_status"];
 const REQUIRED_DEAL_FIELDS = ["deal_id", "region_id", "salesperson_id", "account_name_typed", "product",
   "package_tier", "delivery_site", "status", "close_probability", "created_date", "expected_close_date",
@@ -35,7 +35,8 @@ const REQUIRED_RULES = ["status_won", "status_lost", "status_open", "probability
   "open_probability_min", "open_probability_max", "tag_new", "tag_existing", "unassigned_label", "duplicate_fields",
   "name_ending_to_ignore", "amount_fields", "addon_pairs", "addon_none", "billing_none", "billing_invoiced",
   "billing_paid", "billing_overdue", "likely_probability", "amount_error_text", "renewal_window_days", "delivery_done",
-  "delivery_overdue_text", "lead_code_digits", "lead_routed_text", "lead_review_text"];
+  "delivery_overdue_text", "lead_code_digits", "lead_routed_text", "lead_review_text", "lead_phone_field",
+  "lead_reason_found", "lead_reason_unknown", "lead_reason_short", "lead_reason_no_number", "lead_reason_bad_json"];
 const REQUIRED_PROBLEM_TYPES = ["repeated_deal", "typed_name_variant", "missing_owner", "close_before_created",
   "impossible_date", "won_but_probability_not_100", "open_past_expected_close",
   "unknown_name", "unknown_owner", "unknown_status", "probability_out_of_range", "bad_value", "duplicate_deal_id",
@@ -98,6 +99,7 @@ function readConfig_(ss) {
   return {
     layout: sectionMap_(readSection_(values, "Layout"), "setting", "value"),
     tabs: sectionMap_(readSection_(values, "Tabs"), "role", "tab_name"),
+    tabMeanings: sectionMap_(readSection_(values, "Tabs"), "role", "meaning"),
     regions: sectionObjects_(readSection_(values, "Regions")),
     columns: sectionObjects_(readSection_(values, "Deal columns")),
     masterColumns: sectionObjects_(readSection_(values, "Master columns")),

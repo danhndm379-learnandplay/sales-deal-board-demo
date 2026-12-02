@@ -24,9 +24,10 @@ const { evaluate } = require("./mock_formulas.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const SCRIPT_FILES = ["ConfigStarter.js", "Config.js", "SetupData.js", "Setup.js", "Menu.js",
-  "Engine.js", "Refresh.js", "Triggers.js", "Format.js", "Formulas.js", "Reports.js", "Performance.js"];
+  "Engine.js", "Refresh.js", "Triggers.js", "Format.js", "Formulas.js", "Reports.js", "Performance.js", "AccountReports.js", "Weekly.js", "Leads.js",
+  "StartHere.js"];
 // the starts of the formulas the script writes together with other values (the report checks)
-const SCRIPT_FORMULA = /^=(COUNTIFS?\(|SUMIFS\(|SUM\(|SUMPRODUCT\(|IF\(B\d+=C\d+,|'[^']+'!|[A-Za-z_]+!)/;
+const SCRIPT_FORMULA = /^=(COUNTIFS?\(|SUMIFS\(|SUM\(|SUMPRODUCT\(|INDEX\(|IF\(B\d+=C\d+,|'[^']+'!|[A-Za-z_]+!)/;
 
 // ---------------------------------------------------------------------------
 // The pretend Google Sheet
@@ -305,7 +306,7 @@ function makeEnv(startSheets = ["Sheet1"], answers = []) {
   const code = SCRIPT_FILES.map(f => fs.readFileSync(path.join(ROOT, "apps_script", f), "utf8")).join("\n") +
     "\n;globalThis.API = { setupDemo, readConfig_, validateConfig_, assertConfigOk_, onOpen, STARTER, SETUP_DATA, SETUP_DATA_META, SAMPLE_LEADS, " +
     "refreshBoard, onEdit, onRowsChanged, turnOnRowUpdates, turnOffRowUpdates, buildBoard_, realDay_, normaliseName_, " +
-    "applyLook, headerKey_ };";
+    "applyLook, headerKey_, saveWeekAsLastWeek, saveWeek_, routeLeads_ };";
   vm.runInContext(code, context);
   // a stopped stopwatch, so two runs give the same banner; one test sets its own times
   vm.runInContext("Date.now = () => 1000;", context);
@@ -334,7 +335,7 @@ const EXPECTED_ORDER = ["Start Here", "Config", "Admin Lists", "Products", "Sale
   "Accounts", "Contacts", "Spend History", "Account Summary", "Account View", "Hierarchy",
   "Last Week", "Calling Codes", "Lead Routing",
   "Salespeople", "Name Map", "Notes", "Issues", "Checks", "Answer Key"]);
-const LATER_TABS = ["Start Here", "Account Summary", "Account View", "Hierarchy", "Weekly Comparison"];
+const LATER_TABS = [];
 
 /** Rows of a tab below the header row, as arrays. */
 function dataRows(sheet, headerRow = 2) {
@@ -487,22 +488,18 @@ test("Lead Routing holds the 6 test leads, and the expected answers stay out of 
     assert.deepStrictEqual(JSON.parse(row[1]), leads[i]);
   });
   assert.ok(ss.snapshot().indexOf("expected_result") === -1);
-  assert.strictEqual(ss.getSheetByName("Lead Routing").getLastColumn(), 2, "no result columns yet");
-  // the result word is a setting on Config; no other tab may hold it before routing is built
-  ss.getSheets().filter(s => s.name !== "Config").forEach(s =>
-    assert.ok(![...s.cells.values()].includes("Needs review"), s.name));
+  assert.deepStrictEqual(ss.getSheetByName("Lead Routing").getRange(2, 1, 1, 6).getValues()[0],
+    ["Lead ID", "Lead (JSON)", "Market", "Owner", "Result", "Reason"]);
+  rows.forEach(row => assert.strictEqual(row.length, 6));
+  assert.strictEqual(rows.filter(row => row[4] === "Routed").length, 4, "four leads are routed at setup");
+  assert.strictEqual(rows.filter(row => row[4] === "Needs review").length, 2, "two leads need review");
 });
 
-test("tabs built in a later step hold only the banner and one line", () => {
+test("no tab is left waiting for a later step", () => {
   const { ss, api } = makeEnv();
   api.setupDemo();
-  assert.strictEqual(LATER_TABS.length, 5);
-  LATER_TABS.forEach(tab => {
-    const sheet = ss.getSheetByName(tab);
-    assert.strictEqual(sheet.getLastRow(), 2, tab);
-    assert.strictEqual(sheet.getLastColumn(), 1, tab);
-    assert.strictEqual(sheet.get(2, 1), "Built in a later step", tab);
-  });
+  assert.strictEqual(LATER_TABS.length, 0);
+  ss.getSheets().forEach(sheet => assert.ok(![...sheet.cells.values()].includes("Built in a later step"), sheet.name));
 });
 
 test("an old 15-tab Sheet is upgraded to 36 tabs after one question", () => {
@@ -634,12 +631,13 @@ test("SetupData.js matches the CSV files (row counts and fingerprints)", () => {
 
 test("no region or tab name is written inside the engine code", () => {
   ["Setup.js", "Config.js", "Menu.js", "Engine.js", "Refresh.js", "Triggers.js", "Format.js", "Formulas.js",
-    "Reports.js", "Performance.js"].forEach(file => {
+    "Reports.js", "Performance.js", "AccountReports.js", "Weekly.js", "Leads.js", "StartHere.js"].forEach(file => {
     const code = fs.readFileSync(path.join(ROOT, "apps_script", file), "utf8");
     regions.forEach(r => assert.ok(code.indexOf(r[1]) === -1, `${file} must not contain the region name ${r[1]}`));
     ["All Deals", "Name Map", "Answer Key", "Delivery Tracker", "Lead Routing", "Calling Codes",
       "Spend History", "Last Week", "Start Here", "Pipeline Summary", "Closed Won", "Account Summary",
-      "Monthly Results", "Monthly Leaderboard", "New Client Ranking", "Sales by Product", "Account View"]
+      "Monthly Results", "Monthly Leaderboard", "New Client Ranking", "Sales by Product", "Account View",
+      "Weekly Comparison", "Hierarchy"]
       .forEach(name => assert.ok(code.indexOf(name) === -1, `${file} must not contain '${name}'`));
   });
 });
@@ -650,7 +648,8 @@ test("the Deal Board menu offers refresh, the row switch and setup", () => {
   assert.strictEqual(menus.length, 1);
   assert.strictEqual(menus[0].name, "Deal Board");
   assert.strictEqual(JSON.stringify(menus[0].items.map(item => item[1])),
-    JSON.stringify(["refreshBoard", "applyLook", "turnOnRowUpdates", "turnOffRowUpdates", "setupDemo"]));
+    JSON.stringify(["refreshBoard", "saveWeekAsLastWeek", "applyLook", "turnOnRowUpdates", "turnOffRowUpdates",
+      "setupDemo"]));
   assert.ok(menus[0].added);
 });
 
