@@ -6,12 +6,10 @@ Pushing to GitHub does **not** change a Google Sheet. The Sheet changes only aft
 
 ## 1. Put the script files in the Sheet
 
-The 13 files in the `apps_script` folder:
-`appsscript.json`, `ConfigStarter.js`, `Config.js`, `SetupData.js`, `Setup.js`, `Menu.js`, `Engine.js`, `Refresh.js`, `Triggers.js`, `Format.js`, `Formulas.js`, `Reports.js`, `Performance.js`.
+The 17 files in the `apps_script` folder:
+`appsscript.json`, `ConfigStarter.js`, `Config.js`, `SetupData.js`, `Setup.js`, `Menu.js`, `Engine.js`, `Refresh.js`, `Triggers.js`, `Format.js`, `Formulas.js`, `Reports.js`, `Performance.js`, `AccountReports.js`, `Weekly.js`, `Leads.js`, `StartHere.js`.
 
-Which step is needed after loading new files depends on what the Sheet already has:
-- **Set up before the report tabs existed:** run `setupDemo`. Until then, an edit shows `NOT UPDATED`, because the `Config` tab lacks the new settings.
-- **Already set up with the pipeline, closed-won and renewal reports:** reload the Sheet's browser tab, then choose **Deal Board > Refresh now**. It builds the newer report tabs and keeps your notes.
+After loading new files, run `setupDemo` (part 2). The `Config` tab gains settings in some versions, and until they are there an edit shows `NOT UPDATED` with a message that names the missing setting. A Sheet that already has all the settings only needs **Deal Board > Refresh now**, which keeps your notes.
 
 They can be sent with `clasp` (Google's command-line tool), or pasted by hand:
 
@@ -25,7 +23,7 @@ They can be sent with `clasp` (Google's command-line tool), or pasted by hand:
 2. In the script editor choose **`setupDemo`** in the function list and click **Run**.
 3. The first time, Google asks for permission. Click **Review permissions** and choose your account. If you see "Google hasn't verified this app", click **Advanced**, then **Go to (project name)**, then **Allow**. The script only works on this one Sheet.
 4. If tabs already exist, a question appears on the Sheet's browser tab. Click **Yes**.
-5. Wait about a minute. A message says: "Setup complete: 36 tabs, 906 deals in 6 region tabs."
+5. Wait one to two minutes. A message says: "Setup complete: 36 tabs, 906 deals in 6 region tabs."
 
 ## 3. What you should see
 
@@ -36,7 +34,7 @@ They can be sent with `clasp` (Google's command-line tool), or pasted by hand:
 | Six region tabs, together | 906 deals |
 | `All Deals` | 900 deals (6 repeats left out), highest close probability first, a link on every row. The banner says "Last updated" |
 | `Issues` | 41 problems, the same as `Answer Key` |
-| `Checks` | 20 checks, all PASS: 9 worked out by the script, then 11 report checks worked out by formulas |
+| `Checks` | 27 checks, all PASS: 9 worked out by the script, then 18 worked out by formulas |
 | `Notes` | empty until you type a note |
 | `Admin Lists` | the choices behind the drop-down lists, one column per list, then the region list copied from `Config` |
 | `Pipeline Summary` | 6 region rows and a total: 138 open deals, value 2,668,000, value x probability 1,400,960 |
@@ -47,7 +45,12 @@ They can be sent with `clasp` (Google's command-line tool), or pasted by hand:
 | `Monthly Leaderboard` | 18 salespeople ranked for the month in cell G1. It opens on 2026-11, a part month |
 | `New Client Ranking` | the same ranking for new accounts only, with its own month in G1 |
 | `Sales by Product` | won value by salesperson and product, a line for owners not on the list, and a total of 9,737,300 |
-| 5 tabs for later steps | the line "Built in a later step" |
+| `Account Summary` | 61 firms, with won and open value, spend by year, and 10 white-space firms. The total row shows 454 won deals worth 9,737,300 |
+| `Account View` | one firm: totals, spend, won and open deals, and contacts. Cell B3 picks the firm. It opens on the firm with the most won value |
+| `Hierarchy` | 12 parent groups with their subsidiaries, then the 12 firms with no group, and a total of 9,737,300 |
+| `Weekly Comparison` | 11 added, 3 removed, 15 closed, 10 value changed and 25 probability changed since last week, by region, then the list of those 64 deals |
+| `Lead Routing` | 6 test leads: 4 routed (market and owner shown) and 2 marked for review, each with a reason |
+| `Start Here` | ten key figures, two bar charts made with formulas, and a link to every tab |
 
 Other data rows: `Last Week` 892, `Targets` 216, `Spend History` 183, `Delivery Tracker` 450, `Contacts` 126, `Name Map` 68, `Accounts` 61, `Salespeople` 18, `Calling Codes` 12.
 
@@ -65,6 +68,10 @@ The numbers on the report tabs are formulas that read `All Deals`, so they follo
 - On each of the two rankings, pick a month in cell G1. The ranking follows by itself, and no script runs.
 - After you add a salesperson, a product or a target month, choose **Refresh now**. The script then adds the new rows or columns.
 - The month reports leave out a won deal that has no real close date or no owner on the salesperson list. The block beside `Monthly Results` shows how many, so the totals still add up.
+- On `Account View`, pick the firm in cell B3. On `Weekly Comparison`, a probability change counts only for a deal that was open in both weeks.
+- After you add a firm, a parent firm or a spend year, choose **Refresh now**: the customer tabs get their new rows.
+- **Deal Board > Save this week as last week** (it asks first) replaces `Last Week` with a copy of the master list. `Weekly Comparison` then shows no changes until deals change. `setupDemo` brings back the made-up last week.
+- `Lead Routing` is written by the script, not by formulas. It runs when you edit a lead or the calling codes, and at **Refresh now**. The words, the number of digits and the name of the phone field are on `Config`.
 
 ## 4. Try the drop-down lists and totals
 
@@ -76,7 +83,7 @@ The numbers on the report tabs are formulas that read `All Deals`, so they follo
 
 ## 5. Try the live updating
 
-1. **Change a probability.** On a region tab, change an open deal's `Close probability (%)` to 90. The region tab re-sorts, and `All Deals` shows the new value and position. The `All Deals` top line ends with how long the script took, for example `(update took 6.2 s)`. Google can add a short wait before the script starts. Point at that top cell to see a note with the time taken by each part, and how many rows were rewritten. After **Refresh now** or an edit on `Config`, the note also has one line for each report, then a line that adds the report lines up. Google calculates while the script works, so some of one report's time can show on a later line.
+1. **Change a probability.** On a region tab, change an open deal's `Close probability (%)` to 90. The region tab re-sorts, and `All Deals` shows the new value and position. The `All Deals` top line ends with how long the script took, for example `(update took 6.2 s)`. Google can add a short wait before the script starts. Point at that top cell to see a note with the time taken by each part, and how many rows were rewritten. After **Refresh now**, the note also has one line for each report, then a line that adds the report lines up. Google calculates while the script works, so some of one report's time can show on a later line.
 2. **Open the source.** On `All Deals`, click **Open row**. It jumps to that deal on its region tab.
 3. **Type a note** in the `Note` column of `All Deals`. A message says it was saved. Check the `Notes` tab.
 4. **Move that deal.** Change its probability on the region tab. The note moves with the deal.

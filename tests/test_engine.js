@@ -355,6 +355,14 @@ test("a new region is added with settings only, no code change", () => {
   env.api.refreshBoard();
   assert.deepStrictEqual(regionList(env), Object.values(regionNames).concat("Gullhaven"));
   assertPipeline(env, 7);
+  // the weekly region table and the start tab's bars follow too, with no change to the code
+  const weekly = env.tab("Weekly Comparison");
+  assert.strictEqual(weekly.get(9, 6) === "" ? "" : formulaAt(weekly, 9, 6), "='Admin Lists'!$M$9");
+  assert.strictEqual(weekly.get(10, 6), "Total");
+  assert.strictEqual(rowTexts(weekly, 12, 1, 3).join("|"), "Deal ID|Region|Status last week", "the list moves down one row");
+  const bars = [...env.tab("Start Here").cells.values()].filter(v => v && v.formula && v.formula.startsWith("=SPARKLINE(")).length;
+  assert.strictEqual(bars, 7 + 6, "one bar for each of the seven regions and six products");
+  assert.strictEqual(formulaAt(env.tab("Start Here"), 11, 2), `=COUNTIF('Weekly Comparison'!$A$13:$A,"?*")`);
 });
 
 /** How many filled cells of each drop-down column hold a value that is not on the list. */

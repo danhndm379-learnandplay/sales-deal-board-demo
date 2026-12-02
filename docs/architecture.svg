@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="1000" height="620" role="img" aria-labelledby="t d" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title id="t">How the sales deal board works</title>
+  <desc id="d">People type deals on region tabs. An Apps Script engine combines them into one master list. Report tabs are formulas that read the master list. A Config tab drives everything, and a Checks tab compares every report with the master list. Illustrative data only.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#37474f"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="620" rx="14" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text x="500" y="30" text-anchor="middle" font-size="16" font-weight="700" fill="#24292f">Sales deal board: how the pieces fit (illustrative data only)</text>
+
+  <!-- region tabs -->
+  <rect x="30" y="55" width="230" height="170" rx="10" fill="#ffffff" stroke="#00695c" stroke-width="2"/>
+  <text x="145" y="82" text-anchor="middle" font-size="15" font-weight="700" fill="#00695c">Region tabs</text>
+  <text x="145" y="108" text-anchor="middle" font-size="13" fill="#24292f">6 tabs, one per region</text>
+  <text x="145" y="130" text-anchor="middle" font-size="13" fill="#24292f">People type deals here</text>
+  <text x="145" y="152" text-anchor="middle" font-size="13" fill="#24292f">Drop-down lists and colours</text>
+  <text x="145" y="174" text-anchor="middle" font-size="13" fill="#24292f">Deal value is a formula</text>
+  <text x="145" y="196" text-anchor="middle" font-size="13" fill="#24292f">with totals on the top line</text>
+
+  <!-- engine -->
+  <rect x="360" y="55" width="290" height="170" rx="10" fill="#ffffff" stroke="#1a4e8a" stroke-width="2"/>
+  <text x="505" y="82" text-anchor="middle" font-size="15" font-weight="700" fill="#1a4e8a">Apps Script engine</text>
+  <text x="505" y="104" text-anchor="middle" font-size="12.5" fill="#24292f">runs by itself after each edit</text>
+  <text x="505" y="126" text-anchor="middle" font-size="12.5" fill="#24292f">combines the region tabs</text>
+  <text x="505" y="146" text-anchor="middle" font-size="12.5" fill="#24292f">matches firm names, removes repeats</text>
+  <text x="505" y="166" text-anchor="middle" font-size="12.5" fill="#24292f">sorts by close probability</text>
+  <text x="505" y="186" text-anchor="middle" font-size="12.5" fill="#24292f">keeps notes with their deal</text>
+  <text x="505" y="206" text-anchor="middle" font-size="12.5" fill="#24292f">logs issues, runs script checks</text>
+
+  <!-- master list -->
+  <rect x="750" y="55" width="220" height="170" rx="10" fill="#ffffff" stroke="#1a4e8a" stroke-width="2"/>
+  <text x="860" y="82" text-anchor="middle" font-size="15" font-weight="700" fill="#1a4e8a">All Deals</text>
+  <text x="860" y="108" text-anchor="middle" font-size="13" fill="#24292f">One master list</text>
+  <text x="860" y="130" text-anchor="middle" font-size="13" fill="#24292f">New or Existing tag</text>
+  <text x="860" y="152" text-anchor="middle" font-size="13" fill="#24292f">A link back to each</text>
+  <text x="860" y="174" text-anchor="middle" font-size="13" fill="#24292f">deal's region tab</text>
+  <text x="860" y="196" text-anchor="middle" font-size="13" fill="#24292f">Notes saved by deal ID</text>
+
+  <line x1="262" y1="140" x2="356" y2="140" stroke="#37474f" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="652" y1="140" x2="746" y2="140" stroke="#37474f" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="860" y1="227" x2="860" y2="296" stroke="#37474f" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="872" y="266" font-size="12" fill="#37474f">read by formulas</text>
+
+  <!-- reports -->
+  <rect x="30" y="300" width="940" height="115" rx="10" fill="#ffffff" stroke="#5e3a87" stroke-width="2"/>
+  <text x="500" y="326" text-anchor="middle" font-size="15" font-weight="700" fill="#5e3a87">Report tabs: formulas that follow the master list</text>
+  <text x="500" y="352" text-anchor="middle" font-size="13" fill="#24292f">Pipeline Summary, Closed Won, Renewals, Delivery Tracker views, Monthly Results, Monthly Leaderboard, New Client Ranking,</text>
+  <text x="500" y="374" text-anchor="middle" font-size="13" fill="#24292f">Sales by Product, Account Summary, Account View, Hierarchy, Weekly Comparison, Start Here</text>
+  <text x="500" y="398" text-anchor="middle" font-size="12" fill="#57606a">The script writes these formulas at setup and at Refresh now. Google does the calculating.</text>
+
+  <!-- side boxes -->
+  <rect x="30" y="445" width="270" height="62" rx="10" fill="#ffffff" stroke="#455a64" stroke-width="2"/>
+  <text x="165" y="470" text-anchor="middle" font-size="13.5" font-weight="700" fill="#455a64">Last Week</text>
+  <text x="165" y="490" text-anchor="middle" font-size="12" fill="#24292f">saved copy, made from a menu command</text>
+  <line x1="165" y1="443" x2="165" y2="418" stroke="#37474f" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <rect x="365" y="445" width="270" height="62" rx="10" fill="#ffffff" stroke="#8e2457" stroke-width="2"/>
+  <text x="500" y="470" text-anchor="middle" font-size="13.5" font-weight="700" fill="#8e2457">Lead Routing (script)</text>
+  <text x="500" y="490" text-anchor="middle" font-size="12" fill="#24292f">phone digits, calling code, market, owner</text>
+
+  <rect x="700" y="445" width="270" height="62" rx="10" fill="#ffffff" stroke="#757575" stroke-width="2"/>
+  <text x="835" y="470" text-anchor="middle" font-size="13.5" font-weight="700" fill="#424242">Checks</text>
+  <text x="835" y="490" text-anchor="middle" font-size="12" fill="#24292f">every report is compared with All Deals</text>
+  <line x1="835" y1="443" x2="835" y2="418" stroke="#37474f" stroke-width="2" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+
+  <!-- config -->
+  <rect x="30" y="535" width="940" height="62" rx="10" fill="#fff8dc" stroke="#8a5a2b" stroke-width="2"/>
+  <text x="500" y="560" text-anchor="middle" font-size="14" font-weight="700" fill="#8a5a2b">Config tab: regions, columns, words, limits and colours</text>
+  <text x="500" y="581" text-anchor="middle" font-size="12.5" fill="#24292f">The code holds no settings. To add a region, add a row and a tab, then choose Refresh now: no code change.</text>
+</svg>
