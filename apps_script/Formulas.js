@@ -59,7 +59,11 @@ function ensureDealValueFormulas_(table, cfg, tabName) {
   for (let row = first; row <= last; row++) {
     wanted.push([dealValueFormula_(letters, row, cfg.rules.amount_error_text)]);
   }
-  const have = range.getFormulas();
+  const column = columnAt_(table, heading, tabName) + 1;
+  // the formulas came with the tab; only a table read without them needs another request
+  const have = table.formulas
+    ? wanted.map((w, i) => [gridCell_(table.formulas, first + i, column)])
+    : range.getFormulas();
   if (wanted.every((w, i) => w[0] === have[i][0])) return false;
   range.setFormulas(wanted);
   return true;
@@ -95,8 +99,17 @@ function ensureRegionTotals_(table, cfg, tabName) {
   const sheet = table.sheet;
   const row = Number(cfg.layout.banner_row), start = Number(cfg.layout.totals_column);
   const totals = regionTotals_(table, cfg, tabName);
-  const range = sheet.getRange(row, start, 1, totals.length * 2);
-  const values = range.getValues()[0], formulas = range.getFormulas()[0];
+  const count = totals.length * 2;
+  let values, formulas;
+  if (table.formulas) {
+    const cells = grid => [...Array(count).keys()].map(i => gridCell_(grid, row, start + i));
+    values = cells(table.grid);
+    formulas = cells(table.formulas);
+  } else {
+    const range = sheet.getRange(row, start, 1, count);
+    values = range.getValues()[0];
+    formulas = range.getFormulas()[0];
+  }
   let changed = false;
   totals.forEach((total, i) => {
     if (String(values[i * 2]) !== total.label) {

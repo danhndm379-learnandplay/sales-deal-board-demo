@@ -259,7 +259,14 @@ function validateConfig_(cfg, ss) {
  * Why: the engine calls this first, so nothing runs on bad settings.
  */
 function assertConfigOk_(ss) {
-  const cfg = readConfig_(ss);
+  return checkedConfig_(readConfig_(ss), ss);
+}
+
+/**
+ * The same check for settings that were read a moment ago.
+ * Why: an edit reads the settings to decide what to do, so the update need not read them again.
+ */
+function checkedConfig_(cfg, ss) {
   const problems = validateConfig_(cfg, ss);
   if (problems.length > 0) throw new Error("Config tab problems:\n- " + problems.join("\n- "));
   return cfg;

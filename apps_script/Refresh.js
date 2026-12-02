@@ -44,11 +44,12 @@ function refreshBoard() {
  * rewriteAll = true rewrites every output row, even those that look unchanged.
  * rebuildReports = true also puts the report formulas and report checks in place again.
  * A normal deal edit leaves them alone, because they calculate by themselves.
+ * settings = the Config tab, when the caller has just read it (it is checked, not read again).
  */
-function refreshBoard_(ss, watch, rewriteAll, rebuildReports) {
+function refreshBoard_(ss, watch, rewriteAll, rebuildReports, settings) {
   const timer = watch || newStopwatch_();
   try {
-    const cfg = assertConfigOk_(ss);
+    const cfg = settings ? checkedConfig_(settings, ss) : assertConfigOk_(ss);
     timer.lap("Checking the settings");
     const input = readBoardInput_(ss, cfg);
     const answerKey = readAnswerKey_(ss, cfg);
@@ -147,20 +148,28 @@ function markNotUpdated_(ss, reason) {
 /**
  * Read one tab: its header texts and its data rows, each with its row number.
  * Cells are not trimmed. Why: extra spaces in a typed name are something to detect.
+ * The whole tab is read in one request, so the banner row comes too (grid). With
+ * withFormulas, the formulas are read in one more request (formulas, same shape as grid).
+ * Why: every request to the Sheet costs time, however little it returns.
  */
-function readTab_(ss, tabName, cfg) {
+function readTab_(ss, tabName, cfg, withFormulas) {
   const sheet = ss.getSheetByName(tabName);
   if (!sheet) throw new Error("The tab '" + tabName + "' is missing.");
   const headerRow = Number(cfg.layout.header_row), firstRow = Number(cfg.layout.first_data_row);
-  const lastRow = sheet.getLastRow(), lastColumn = Math.max(sheet.getLastColumn(), 1);
-  const header = sheet.getRange(headerRow, 1, 1, lastColumn).getValues()[0].map(v => String(v).trim());
+  const range = sheet.getDataRange();
+  const grid = range.getValues();
+  const header = (grid[headerRow - 1] || new Array((grid[0] || [""]).length).fill("")).map(v => String(v).trim());
   const rows = [];
-  if (lastRow >= firstRow) {
-    sheet.getRange(firstRow, 1, lastRow - firstRow + 1, lastColumn).getValues().forEach((values, i) => {
-      if (values.some(v => v !== "")) rows.push({ values: values, row: firstRow + i });
-    });
-  }
-  return { sheet: sheet, header: header, rows: rows };
+  grid.forEach((values, i) => {
+    if (i + 1 >= firstRow && values.some(v => v !== "")) rows.push({ values: values, row: i + 1 });
+  });
+  return { sheet: sheet, header: header, rows: rows, grid: grid, formulas: withFormulas ? range.getFormulas() : null };
+}
+
+/** One cell of a grid read from a tab, counting from 1. A cell outside the grid is empty. */
+function gridCell_(grid, row, column) {
+  const cells = grid[row - 1];
+  return cells && cells[column - 1] !== undefined ? cells[column - 1] : "";
 }
 
 /** Where a column is, found by its header text. Why: columns may be moved without breaking anything. */
@@ -195,7 +204,7 @@ function readBoardInput_(ss, cfg) {
   const deals = [];
   const amountFields = ruleList_(cfg.rules.amount_fields);
   cfg.regions.filter(r => r.active === "Yes").forEach(region => {
-    let table = readTab_(ss, region.tab_name, cfg);
+    let table = readTab_(ss, region.tab_name, cfg, true);
     // if a formula was missing or typed over, put it back and read the tab again
     const restored = [ensureDealValueFormulas_(table, cfg, region.tab_name),
       ensureRegionTotals_(table, cfg, region.tab_name)];

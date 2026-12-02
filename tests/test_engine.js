@@ -1256,6 +1256,53 @@ test("on a Sheet left by step 3A, Refresh now alone builds the four new reports"
   assert.strictEqual(reportCells(env), good);
 });
 
+/** Count what the script asks the pretend Sheet for while it reads the tabs and the settings. */
+function countReadRequests(env, work) {
+  const proto = Object.getPrototypeOf(env.tab("All Deals").getRange(1, 1));
+  const sheetProto = Object.getPrototypeOf(env.tab("All Deals"));
+  const counts = { getValues: 0, getFormulas: 0, getDataRange: 0, settingsReads: 0 };
+  const originals = [], restores = [];
+  let reading = false;
+  const wrap = (owner, name, count) => {
+    const original = owner[name];
+    owner[name] = function (...args) { if (reading) counts[count]++; return original.apply(this, args); };
+    restores.push(() => { owner[name] = original; });
+  };
+  wrap(proto, "getValues", "getValues");
+  wrap(proto, "getFormulas", "getFormulas");
+  wrap(sheetProto, "getDataRange", "getDataRange");
+  const around = (name, flag) => {
+    const original = env.context[name];
+    env.context[name] = (...args) => {
+      const before = reading;
+      if (flag) counts.settingsReads++; else reading = true;
+      try { return original(...args); } finally { reading = before; }
+    };
+    restores.push(() => { env.context[name] = original; });
+  };
+  around("readBoardInput_", false);
+  around("readAnswerKey_", false);
+  const settingsReads = { count: 0 };
+  const readConfig = env.context.readConfig_;
+  env.context.readConfig_ = (...args) => { settingsReads.count++; return readConfig(...args); };
+  restores.push(() => { env.context.readConfig_ = readConfig; });
+  try { work(); } finally { restores.forEach(restore => restore()); }
+  counts.settingsReads = settingsReads.count;
+  return counts;
+}
+
+test("each tab is read in one request, and a plain edit reads the settings once", () => {
+  const env = board();
+  const deal = cleanOpenDeal(), region = regionNames[deal.region_id];
+  const row = findDeal(env, region, deal.deal_id)._row;
+  const plain = countReadRequests(env, () => typeInto(env, region, row, "Invoice number", "INV-R"));
+  // 6 regions and 5 supporting tabs: one request for each tab, and one more for the
+  // formulas of each region tab
+  assert.deepStrictEqual(plain, { getValues: 11, getFormulas: 6, getDataRange: 11, settingsReads: 1 });
+  const all = countReadRequests(env, () => env.api.refreshBoard());
+  assert.deepStrictEqual(all, { getValues: 11, getFormulas: 6, getDataRange: 11, settingsReads: 1 });
+});
+
 // ---------------------------------------------------------------------------
 let failed = 0;
 tests.forEach(([name, fn]) => {
