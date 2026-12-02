@@ -57,11 +57,11 @@ Tabs are coloured by group. On region tabs and `All Deals`, status, close probab
 
 ### How the report tabs work
 
-The numbers on the report tabs are formulas that read `All Deals`, so they follow it without the script. The script writes the formulas at setup, on **Deal Board > Refresh now** and after an edit on `Config`. A normal deal edit does not touch them.
+The numbers on the report tabs are formulas that read `All Deals`, so they follow it without the script. The script writes the formulas at setup and on **Deal Board > Refresh now**, and at no other time. A deal edit does not touch them, and neither does an edit on `Config`: building the reports takes too long for an edit. After an edit on `Config`, every report tab says "Settings changed: choose Deal Board > Refresh now to update this tab", and a message says the same. Until you choose **Refresh now**, the reports keep their old formulas.
 
 - Some formulas fill many cells from one cell. If something is typed in the cells such a formula needs, it shows `#REF!`. Delete what was typed, or choose **Refresh now**.
 - On `Delivery Tracker`, type only in the first six columns.
-- Reports by region read the region list at the right end of `Admin Lists`. Change regions on `Config`, not there. If you delete a region's row on `Config`, choose **Refresh now**.
+- Reports by region read the region list at the right end of `Admin Lists`. Change regions on `Config`, not there. After you add, switch off or delete a region on `Config`, choose **Refresh now**. So adding a region needs settings only, then one click.
 - On each of the two rankings, pick a month in cell G1. The ranking follows by itself, and no script runs.
 - After you add a salesperson, a product or a target month, choose **Refresh now**. The script then adds the new rows or columns.
 - The month reports leave out a won deal that has no real close date or no owner on the salesperson list. The block beside `Monthly Results` shows how many, so the totals still add up.
@@ -103,6 +103,7 @@ After you edit deals, two checks about planted problems may show FAIL. That is e
 - **No Deal Board menu:** reload the Sheet's browser tab.
 - **A deal value or total shows an old or typed number:** choose **Deal Board > Refresh now**. It puts the formulas back.
 - **A report tab shows `#REF!`, a blank or a typed number:** choose **Deal Board > Refresh now**.
+- **A report tab says "Settings changed: choose Deal Board > Refresh now":** you edited `Config`. Choose **Refresh now**. The words go away and the reports follow the new settings.
 - **A report check shows FAIL:** the report does not agree with `All Deals`. Choose **Refresh now**. If it still fails, send a screenshot. A message "The list was updated, but the report tabs were not" says what to fix. Until it is fixed, no report is rewritten: each keeps the formulas it had.
 - **Changed a colour or limit on `Config`:** choose **Deal Board > Apply colours and drop-downs**.
 

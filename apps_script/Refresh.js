@@ -4,7 +4,7 @@
  * What this file does: reads every active region tab and the supporting tabs, asks
  * Engine.js to build the board, then rewrites the master list, Issues and Checks tabs.
  * It also keeps the region tab formulas in place (see Formulas.js). The report tabs get their
- * formulas only at setup, at Refresh now and after a Config edit (see Reports.js).
+ * formulas only at setup and at Refresh now, never on an edit (see Reports.js).
  * Why: it rebuilds from the source tabs every time, so nothing can be counted twice
  * and a mistake fixes itself on the next update. It works the whole list out again,
  * but writes only the rows that differ, because writing to a Sheet is slow.
@@ -43,7 +43,8 @@ function refreshBoard() {
  * watch = a stopwatch already running, when work was done before this (see newStopwatch_).
  * rewriteAll = true rewrites every output row, even those that look unchanged.
  * rebuildReports = true also puts the report formulas and report checks in place again.
- * A normal deal edit leaves them alone, because they calculate by themselves.
+ * A deal edit and a Config edit leave them alone: they calculate by themselves, and
+ * building them takes too long for an edit.
  * settings = the Config tab, when the caller has just read it (it is checked, not read again).
  */
 function refreshBoard_(ss, watch, rewriteAll, rebuildReports, settings) {

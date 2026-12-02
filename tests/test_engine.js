@@ -348,7 +348,9 @@ test("a new region is added with settings only, no code change", () => {
   assert.strictEqual(master(env).length, count + 1);
   assert.strictEqual(master(env).filter(r => r["Deal ID"] === "D9100")[0]["Region"], "Gullhaven");
 
-  // and it reaches the reports: the region list, one more pipeline row, and the checks
+  // the reports follow at Refresh now: the region list, one more pipeline row, and the checks
+  assert.deepStrictEqual(regionList(env), Object.values(regionNames), "an edit leaves the region list alone");
+  env.api.refreshBoard();
   assert.deepStrictEqual(regionList(env), Object.values(regionNames).concat("Gullhaven"));
   assertPipeline(env, 7);
 });
@@ -615,13 +617,11 @@ function watchReportReads(env, work) {
 
 test("the reports read each list once, before writing, and never read their check results", () => {
   const env = board();
-  [() => env.api.refreshBoard(), () => setConfig(env, "renewal_window_days", "30")].forEach(work => {
-    const seen = watchReportReads(env, work);
-    assert.strictEqual(seen.readsAfterWrite, 0, JSON.stringify(seen));
-    assert.strictEqual(seen.reportCheckReads, 0, JSON.stringify(seen));
-    // five heading rows, four lists and the month on each ranking
-    assert.strictEqual(seen.reads, 11, JSON.stringify(seen));
-  });
+  const seen = watchReportReads(env, () => env.api.refreshBoard());
+  assert.strictEqual(seen.readsAfterWrite, 0, JSON.stringify(seen));
+  assert.strictEqual(seen.reportCheckReads, 0, JSON.stringify(seen));
+  // five heading rows, four lists and the month on each ranking
+  assert.strictEqual(seen.reads, 11, JSON.stringify(seen));
 });
 
 test("the timing note says 1 row, and 0 rows or more than one say rows", () => {
@@ -1035,18 +1035,20 @@ test("Refresh now repairs report formulas and headings that were typed over or d
   assert.strictEqual(reportCells(env), good);
 });
 
-test("a changed renewal window or status word in Config reaches the report formulas", () => {
+test("a changed renewal window or status word in Config reaches the report formulas at Refresh now", () => {
   const env = board();
   setConfig(env, "renewal_window_days", "30");
+  setConfig(env, "delivery_done", "Finished");
+  env.api.refreshBoard();
   assert.ok(formulaAt(env.tab("Renewals"), 3, 1).includes("DATE(2026,11,24)+30,"));
   assert.ok(formulaAt(env.tab("Checks"), 16, 2).includes("DATE(2026,11,24)+30,"));
-  setConfig(env, "delivery_done", "Finished");
   assert.ok(formulaAt(env.tab("Delivery Tracker"), 3, 11).includes('<>"Finished")'));
 });
 
-test("switching a region off takes its row out of the pipeline report", () => {
+test("switching a region off takes its row out of the pipeline report at Refresh now", () => {
   const env = board();
   setConfig(env, "R06", "No", 3);
+  env.api.refreshBoard();
   assert.deepStrictEqual(regionList(env), Object.values(regionNames).slice(0, 5));
   assertPipeline(env, 5);
 });
@@ -1060,6 +1062,7 @@ test("moving a master list column in Config moves the report formulas with it", 
   [second, first].forEach((pair, i) => pair.forEach((v, c) => config.set(row + i, c + 1, v)));
   env.api.onEdit({ source: env.ss, range: config.getRange(row, 1, 2, 2) });
   assert.strictEqual(env.tab("All Deals").get(2, 2), "Owner");
+  env.api.refreshBoard();
   assertPipeline(env, 6);
   assert.deepStrictEqual(masterHeadingsIn(env, formulaAt(env.tab("Closed Won"), 3, 1)).slice(0, 3),
     ["Deal ID", "Region", "Owner"]);
@@ -1301,6 +1304,46 @@ test("each tab is read in one request, and a plain edit reads the settings once"
   assert.deepStrictEqual(plain, { getValues: 11, getFormulas: 6, getDataRange: 11, settingsReads: 1 });
   const all = countReadRequests(env, () => env.api.refreshBoard());
   assert.deepStrictEqual(all, { getValues: 11, getFormulas: 6, getDataRange: 11, settingsReads: 1 });
+});
+
+const BANNER = "Illustrative data - every name and number in this Sheet is made up";
+const PREPARED_TABS = ["Pipeline Summary", "Closed Won", "Renewals", "Monthly Results", "Monthly Leaderboard",
+  "New Client Ranking", "Sales by Product"];
+
+test("an edit on Config updates the list but builds no report, and the report tabs say so", () => {
+  const env = board();
+  let built = 0;
+  const place = env.context.placeReports_;
+  env.context.placeReports_ = (...args) => { built++; return place(...args); };
+  const toasts = env.ss.toasts.length;
+  setConfig(env, "renewal_window_days", "30");
+  env.context.placeReports_ = place;
+  assert.strictEqual(built, 0, "a Config edit must not build the reports");
+  assert.ok(formulaAt(env.tab("Renewals"), 3, 1).includes("DATE(2026,11,24)+90,"), "the old formula stays");
+  PREPARED_TABS.forEach(name => assert.strictEqual(env.tab(name).get(1, 1),
+    BANNER + "  |  Settings changed: choose Deal Board > Refresh now to update this tab", name));
+  assert.ok(env.ss.toasts.slice(toasts).some(t => /report tabs are not rebuilt yet: choose Deal Board > Refresh now/.test(t)),
+    env.ss.toasts.join(" | "));
+  assert.ok(!bannerNote(env).includes("Report "), "the timing note has no report lines");
+  assert.ok(String(env.tab("All Deals").get(1, 1)).includes("Last updated"), "the list itself was updated");
+  // Refresh now builds them and takes the words away
+  env.api.refreshBoard();
+  PREPARED_TABS.forEach(name => assert.strictEqual(env.tab(name).get(1, 1), BANNER, name));
+  assert.ok(formulaAt(env.tab("Renewals"), 3, 1).includes("DATE(2026,11,24)+30,"));
+});
+
+test("a bad setting does not mark the report tabs as old", () => {
+  const env = board();
+  setConfig(env, "status_won", "");
+  assert.ok(String(env.tab("All Deals").get(1, 1)).includes("NOT UPDATED"));
+  PREPARED_TABS.forEach(name => assert.strictEqual(env.tab(name).get(1, 1), BANNER, name));
+});
+
+test("a deal edit leaves the report tab banners as they are", () => {
+  const env = board();
+  const deal = cleanOpenDeal(), region = regionNames[deal.region_id];
+  typeInto(env, region, findDeal(env, region, deal.deal_id)._row, "Invoice number", "INV-Q");
+  PREPARED_TABS.forEach(name => assert.strictEqual(env.tab(name).get(1, 1), BANNER, name));
 });
 
 // ---------------------------------------------------------------------------

@@ -37,18 +37,26 @@ function onEdit(e) {
 
     if (isRegion && editTouchesProbability_(cfg, range)) sortRegionTab_(range.getSheet(), cfg);
     timer.lap("Starting and sorting");
-    // a changed setting can change the report formulas, for example when a region is added
-    tryRefresh_(ss, timer, false, name === CONFIG_TAB_NAME, cfg);
+    // The report formulas are not rebuilt here, even after a Config edit: that takes about
+    // 10 s and an edit must finish well inside Google's 30 s limit. A Config edit says so
+    // on the report tabs instead, and Refresh now rebuilds them.
+    const updated = tryRefresh_(ss, timer, false, false, cfg);
+    if (updated && name === CONFIG_TAB_NAME) tellReportsAreOld_(ss, cfg);
   });
 }
 
-/** Update the board, and do not let a trigger end in an unexplained error. */
+/**
+ * Update the board, and do not let a trigger end in an unexplained error.
+ * Returns true when the update worked.
+ */
 function tryRefresh_(ss, watch, rewriteAll, rebuildReports, cfg) {
   try {
     refreshBoard_(ss, watch, rewriteAll, rebuildReports, cfg);
+    return true;
   } catch (error) {
     // refreshBoard_ has already marked the master list and shown the reason
     console.log(String(error.message || error));
+    return false;
   }
 }
 

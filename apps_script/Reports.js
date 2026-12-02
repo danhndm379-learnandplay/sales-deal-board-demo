@@ -5,8 +5,10 @@
  * calculating, and the reports follow the master list by themselves.
  * Why: a person can click a cell and see how its number is worked out.
  *
- * The script writes these formulas only at setup, at Deal Board > Refresh now, and after
- * an edit on the Config tab. A normal deal edit leaves them alone.
+ * The script writes these formulas only at setup and at Deal Board > Refresh now. A deal
+ * edit leaves them alone. So does an edit on the Config tab: building them takes about
+ * 10 s, and an edit must finish well inside Google's 30 s limit. After a Config edit the
+ * report tabs say that Refresh now is needed (see tellReportsAreOld_).
  * Tab names, status words and limits inside the formulas come from the Config tab.
  *
  * Everything the formulas need from other tabs is read once, before the first report is
@@ -45,12 +47,34 @@ const DELIVERY_FIELDS = ["region_name", "account_name", "deal_value", "status"];
 const MISSING_HEADINGS = ["Won, not on this tab (calculated)", "Missing: region", "Missing: account"];
 const DELIVERY_WIDTH = DELIVERY_HEADINGS.length + 1 + MISSING_HEADINGS.length;
 
-// the reports in the order they are built: [tab role, function that builds it]
+// the reports in the order they are built: [tab role, function that builds it, true when the
+// tab is emptied and given its banner again each time (prepareReport_)]
 function reportSteps_() {
-  return [["admin_lists", writeRegionList_], ["pipeline_summary", buildPipelineSummary_],
-    ["closed_won", buildWonList_], ["renewals", buildRenewals_], ["delivery_tracker", buildDeliveryViews_],
-    ["monthly_results", buildMonthlyResults_], ["monthly_leaderboard", buildLeaderboard_],
-    ["new_client_ranking", buildNewClientRanking_], ["sales_by_product", buildSalesByProduct_]];
+  return [["admin_lists", writeRegionList_, false], ["pipeline_summary", buildPipelineSummary_, true],
+    ["closed_won", buildWonList_, true], ["renewals", buildRenewals_, true],
+    ["delivery_tracker", buildDeliveryViews_, false],
+    ["monthly_results", buildMonthlyResults_, true], ["monthly_leaderboard", buildLeaderboard_, true],
+    ["new_client_ranking", buildNewClientRanking_, true], ["sales_by_product", buildSalesByProduct_, true]];
+}
+
+const REPORTS_OLD_NOTE = "Settings changed: choose Deal Board > Refresh now to update this tab";
+
+/**
+ * After an edit on Config: say on each report tab, and in a message, that the report
+ * formulas were not rebuilt. Refresh now rebuilds them and puts the plain banner back.
+ * Why: a report that still has its old formulas must not look current.
+ */
+function tellReportsAreOld_(ss, cfg) {
+  try {
+    reportSteps_().filter(step => step[2]).forEach(step => {
+      roleSheet_(ss, cfg, step[0]).getRange(Number(cfg.layout.banner_row), 1)
+        .setValue(cfg.layout.banner_text + "  |  " + REPORTS_OLD_NOTE);
+    });
+    ss.toast("Settings saved and the list updated. The report tabs are not rebuilt yet: choose "
+      + "Deal Board > Refresh now.", "Deal Board", 10);
+  } catch (error) {
+    console.log(String(error.message || error));
+  }
 }
 
 /**
