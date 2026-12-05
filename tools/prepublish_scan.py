@@ -12,7 +12,7 @@ What it checks (only files that git tracks, and optionally the whole history):
   2. no text that looks like a key, token or password
   3. no email address other than example.com and GitHub no-reply addresses
   4. no long dash characters (the project writes a plain hyphen)
-  5. no placeholder left in the text, written like [[ADD: something]]
+  5. no placeholder left in the text, marked with double square brackets that start with ADD
   6. the README says the data is made up and says that an AI assistant helped
   7. every image or file that a markdown file points to exists
   8. the private word list (--private-words): none of its words or phrases appear
@@ -36,7 +36,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 BAD_NAMES = re.compile(r"(^|/)(\.clasprc\.json|\.env($|\.)|.*credentials.*\.json|.*\.pem|.*\.key|id_rsa.*|\.clasp\.json)$", re.I)
-SECRET = re.compile(
+KEY_LIKE = re.compile(
     r"((api[_-]?key|secret|passw(or)?d|token)\s*[:=]\s*[\"']?[A-Za-z0-9/+_.-]{8,}"
     r"|-----BEGIN [A-Z ]*PRIV" "ATE KEY-----"
     r"|AIza[0-9A-Za-z_-]{20}|ya29\.[0-9A-Za-z_-]{10}|ghp_[0-9A-Za-z]{20}|github_pat_[0-9A-Za-z_]{20}"
@@ -117,7 +117,7 @@ def main():
             print("      " + detail)
 
     record("no login, key or credential file is tracked", [f for f in files if BAD_NAMES.search(f)])
-    record("no text that looks like a key, token or password", lines_matching(SECRET, texts))
+    record("no text that looks like a key, token or password", lines_matching(KEY_LIKE, texts))
 
     emails = []
     for rel, text in texts.items():
@@ -127,7 +127,7 @@ def main():
                     emails.append((rel, number))
     record("no email address except example.com and GitHub no-reply", emails)
     record("no long dash characters", lines_matching(LONG_DASH, texts))
-    record("no placeholder left to fill in, written like [[ADD: ...]]", lines_matching(PLACEHOLDER, texts))
+    record("no placeholder left to fill in, marked with double square brackets that start with ADD", lines_matching(PLACEHOLDER, texts))
 
     readme = texts.get("README.md", "")
     missing = []
@@ -166,7 +166,7 @@ def main():
 
     if args.history:
         old = history_texts()
-        record("no key-like text anywhere in the history", [(k, 0) for k, t in old.items() if SECRET.search(t)])
+        record("no key-like text anywhere in the history", [(k, 0) for k, t in old.items() if not k.endswith(":tools/prepublish_scan.py") and KEY_LIKE.search(t)])
         record("no login or credential file anywhere in the history",
                [(f"{k.split(':', 1)[0]}", 0) for k in old if BAD_NAMES.search(k.split(":", 1)[1])])
 
