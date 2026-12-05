@@ -19,6 +19,7 @@
  */
 
 const LEAD_RESULT_HEADINGS = ["Market", "Owner", "Result", "Reason"];
+const LEAD_RESULT_WIDTHS = [150, 150, 110, 400];   // wide enough to read: setup sized these columns while they were empty
 
 /** Read the leads, the calling codes and the salespeople, all before anything is written. */
 function readLeadInput_(ss, cfg) {
@@ -82,6 +83,7 @@ function writeLeadResults_(cfg, input) {
     if (leads.col[name] !== start + i) throw new Error("The result columns of the lead routing tab must be side by side.");
   });
   leads.sheet.getRange(first, start, lines.length, LEAD_RESULT_HEADINGS.length).setValues(lines);
+  LEAD_RESULT_WIDTHS.forEach((width, i) => leads.sheet.setColumnWidth(start + i, width));
   return Object.keys(byRow).filter(r => byRow[r].result === cfg.rules.lead_routed_text).length;
 }
 

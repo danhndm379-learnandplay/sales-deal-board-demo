@@ -587,7 +587,7 @@ test("the banner says how long the update took, and its note times each part", (
   const env = board();
   tickingClock(env);
   env.api.refreshBoard();
-  assert.ok(String(env.tab("All Deals").get(1, 1)).endsWith("(update took 22.0 s)"), env.tab("All Deals").get(1, 1));
+  assert.ok(String(env.tab("All Deals").get(1, 1)).endsWith("(full rebuild took 22.0 s)"), env.tab("All Deals").get(1, 1));
   const reportTabs = ["Admin Lists", "Pipeline Summary", "Closed Won", "Renewals", "Delivery Tracker",
     "Monthly Results", "Monthly Leaderboard", "New Client Ranking", "Sales by Product", "Account Summary",
     "Account View", "Hierarchy", "Weekly Comparison", "Lead Routing", "Start Here"];
@@ -1523,6 +1523,8 @@ test("lead routing gives the expected market, owner and result for the six test 
     assert.ok(row.Reason.length > 0, want.lead_id);
   });
   assert.strictEqual(rows.filter(r => r.Result === "Routed").length, 4);
+  // the result columns are wide enough to read (setup sized them while they were empty)
+  assert.deepStrictEqual([3, 4, 5, 6].map(c => env.tab("Lead Routing").widths[c]), [150, 150, 110, 400]);
   assert.strictEqual(rows[4].Reason, "Calling code 99999 is not on the calling codes tab");
   assert.strictEqual(rows[5].Reason, "The lead has no phone number");
 });

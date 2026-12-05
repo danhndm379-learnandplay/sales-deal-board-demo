@@ -82,7 +82,9 @@ function refreshBoard_(ss, watch, rewriteAll, rebuildReports, settings) {
     timer.lap(rebuildReports ? "Writing the check list (" + rowsRewritten_(checkRows) + ")"
       : "Writing the issue and check lists (" + rowsRewritten_(issueRows + checkRows) + ")");
 
-    setMasterBanner_(ss, cfg, "Last updated " + timeStamp_(ss) + " (update took " + timer.total() + " s)");
+    // a full rebuild (setup, Refresh now) builds every report too, so it is not the time of a normal edit
+    setMasterBanner_(ss, cfg, "Last updated " + timeStamp_(ss) + " (" + (rebuildReports ? "full rebuild" : "update")
+      + " took " + timer.total() + " s)");
     ss.getSheetByName(cfg.tabs.master).getRange(Number(cfg.layout.banner_row), 1)
       .setNote("Time taken by the last update:\n" + timer.report());
     if (reports && reports.error) {
