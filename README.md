@@ -6,60 +6,81 @@ A sales deal board built in **Google Sheets and Apps Script** (Google's scriptin
 
 | | |
 |---|---|
-| **Open the demo** (view only) | [[ADD: link to the view-only demo Sheet]] |
+| **Open the demo** (view only) | [Sales deal board demo (Illustrative data)](https://docs.google.com/spreadsheets/d/1e_HmmFfMLIy9vxROGR7Cb5WZgNhWdt7EDs4BMrbeO0o/view) |
 | **See the code** | this repository: [`apps_script/`](apps_script) |
 | **How it works, in one picture** | [`docs/architecture.svg`](docs/architecture.svg) |
 
 ![How the pieces fit](docs/architecture.svg)
 
-## What it does
+## Problem
 
-- **Combines six region tabs into one master list** (`All Deals`), tags each firm New or Existing, matches names typed in different styles to one firm, leaves out deals entered twice, sorts by close probability, and links every row back to its source. It updates by itself a few seconds after an edit.
-- **Keeps notes with their deal.** A note typed beside a deal is saved by deal ID, so it follows the deal when the list re-sorts.
-- **Finds data problems** (a missing owner, an impossible date, a won deal that is not at 100%) and lists them on `Issues`, with a message saying what was done.
-- **Sales results**: pipeline by region, won deals, contracts ending soon, results by salesperson and month against target, a ranking for any month, a ranking of new-account wins, and won value by product.
-- **Customers**: every firm on one tab with its spend history and a **white space** flag (a firm that spent before and has nothing won or open now), a one-firm view with its deals and contacts, and parent firms rolled up with their subsidiaries.
-- **Week on week**: what was added, removed, closed, or changed in value or probability since last week, by region.
-- **Lead routing**: a lead arrives as JSON (structured text). Its phone number is cut down to digits, the calling code gives the market and owner, and anything the table cannot place is marked for a person to review, with the reason.
-- **One `Config` tab drives everything.** Regions, columns, words, limits and colours are settings, not code. To add a region you add a row and a tab: no code change.
+A sales team is often split into regions. Each region keeps its own table of deals. The people who read the results want one list, one set of totals and a few reports. They also need to trust the numbers.
 
-## A tour of the 36 tabs
+Combining the tables by hand is slow, and mistakes creep in:
 
-| Group | Tabs |
-|---|---|
-| Start | `Start Here` (key figures, bar charts and a link to every tab), `Config` |
-| Deal entry | six region tabs, one per region |
-| Deal lists | `All Deals`, `Closed Won`, `Pipeline Summary`, `Renewals`, `Delivery Tracker` |
-| Performance | `Monthly Results`, `Monthly Leaderboard`, `New Client Ranking`, `Sales by Product`, `Weekly Comparison`, `Targets` |
-| Customers | `Accounts`, `Contacts`, `Spend History`, `Account Summary`, `Account View`, `Hierarchy` |
-| History and routing | `Last Week`, `Calling Codes`, `Lead Routing` |
-| Admin | `Admin Lists`, `Products`, `Salespeople`, `Name Map` |
-| Support | `Notes`, `Issues`, `Checks`, `Answer Key` |
+- the same firm is typed in different styles ("Solvik Group", "Solvik  Group");
+- a deal is typed twice;
+- an owner is missing, or a date does not exist;
+- a won deal is not at 100%;
+- last week's list is gone, so nobody can say what changed.
 
-## How it works
+This demo shows one way to fix that. It combines the regional tables into one board, finds the problems, builds the reports from the board, and proves that the totals agree.
+
+## Data
+
+All data is made up. A Python script (`generate_data.py`, with `extra_data.py`) creates it with a fixed random seed, so running it again gives the same files.
+
+| What | How many |
+|---|---:|
+| Regions (made-up names) | 6 |
+| Deals typed on the region tabs | 906 (900 clean deals and 6 repeats) |
+| Deals on the saved "last week" copy | 892 |
+| Salespeople | 18 |
+| Firms (including parent firms) | 61 |
+| Typed names that map to a firm | 68 |
+| **Planted mistakes**, with an answer key | 41 |
+
+The planted mistakes are repeated deals, names typed differently, missing owners, impossible dates and similar problems. The answer key lets the engine be tested against a known result.
+
+The files are in [`data/`](data). [`data/ABOUT.txt`](data/ABOUT.txt) describes each one.
+
+## Method
 
 1. **People type deals** on a region tab. A formula adds up the amounts, so the deal value and the region totals appear at once.
-2. **An Apps Script engine** runs by itself after each edit. It reads the region tabs, builds the master list, and writes only the rows that changed. It never holds a setting: it reads them from `Config`.
+2. **An Apps Script engine** runs by itself after each edit. It reads the region tabs, builds the master list, and writes only the rows that changed. It never holds a setting: it reads them from the `Config` tab.
 3. **The report tabs are formulas** that read the master list. A person can click any cell and see how its number is worked out. The script writes these formulas at setup and when you choose **Deal Board > Refresh now**.
 4. **Everything is checked.** The `Checks` tab compares each report with the master list and shows PASS or FAIL.
 5. **Lead routing and the weekly copy are scripts**, because they write results or copies that formulas do not.
 
-The demo data includes **41 planted mistakes** (repeated deals, names typed differently, missing owners, impossible dates and more), with an answer key, so the engine can be tested against a known result.
+Design choices, in plain words:
 
-## How it was checked
+- **Settings live in the `Config` tab, never in code.** Tab names, region names, words, limits and colours are all settings. To add a region you add a row and a tab: no code change. A test checks that no tab or region name appears in the code.
+- **Formulas for what a person should see at once, script for the rest.** Script does the combining, name matching, removing repeats, notes, `Issues`, `Checks`, lead routing and the weekly copy.
+- **Read first, then write.** The code that builds the report tabs reads what it needs once, then only writes. Every request to a Sheet costs time.
+- **One piece of work at a time.** A lock stops two quick edits from rewriting the master list at the same moment.
+- **Report tabs are rebuilt from scratch each time**, so a formula that was typed over or deleted comes back.
+- **If an update fails, the last good list stays** and the top line says it was not updated, so nobody mistakes an old list for a current one.
+- **Time limit.** Google stops an edit-triggered script after 30 seconds. A deal edit took about 9 to 11 seconds in the demo Sheet (measured 1 to 2 December 2026), so the report formulas are rebuilt only at **Refresh now**.
 
-There are three layers.
+## Checks
 
-1. **Offline tests** run on a pretend Sheet on a computer. They check what every formula points at, how the engine behaves after each kind of edit, and that the code holds no tab names or settings. Run them with:
-   ```
-   node tests/test_setup.js
-   node tests/test_engine.js
-   python tests/check_extra_data.py
-   ```
-2. **Independent expected values.** `tests/expected_reports.py` works out every report again from the data files alone, with no code shared with the script, so a wrong formula cannot hide itself. `python tests/expected_reports.py` checks that these values agree with each other.
-3. **A live comparison.** The values that Google Sheets calculated in the demo Sheet were read back and compared, cell by cell, with the expected values. Every report table matched, and the account view matched for three firms.
+What was verified, and how:
 
-The `Checks` tab of the demo Sheet shows 27 checks, all passing when this was written (2 December 2026):
+| What | How | Result |
+|---|---|---|
+| Setup code | `node tests/test_setup.js`, offline on a pretend Sheet | 22 of 22 passed |
+| Engine and report formulas (what each formula points at) | `node tests/test_engine.js`, offline | 84 of 84 passed |
+| The made-up data | `python tests/check_extra_data.py` | 38 of 38 passed |
+| Expected report values | `python tests/expected_reports.py` works out every report again from the CSV files, with no code shared with the script | all its own checks pass |
+| Live values against the expected ones | Values that Google Sheets calculated in the demo Sheet were read back and compared with the expected values (2 December 2026) | every report table matched, and the account view matched for three firms |
+| The `Checks` tab in the live Sheet | Opened and read (6 December 2026) | 27 of 27 PASS, 0 FAIL |
+| Opening the Sheet without signing in | Every tab was requested as a stranger (6 December 2026) | all 36 tabs open, and each shows "Illustrative data" in cell A1 |
+| The data generator repeats | Run again | the same files came out |
+| Pre-publish scan | `python tools/prepublish_scan.py --history` | see the scan note at the end of this table |
+
+Offline tests cannot calculate Google's formulas, only show where they point. That is why the expected values and the live comparison exist.
+
+The 27 checks on the `Checks` tab of the demo Sheet, as they stood on 2 December 2026 and again on 6 December 2026:
 
 | # | What is checked | Expected | Found | Result | Worked out by |
 |---:|---|---:|---:|:---:|---|
@@ -91,26 +112,46 @@ The `Checks` tab of the demo Sheet shows 27 checks, all passing when this was wr
 | 26 | Weekly comparison: this week's open value agrees with the pipeline | 2,668,000 | 2,668,000 | PASS | a formula on the Sheet |
 | 27 | Lead routing: every lead has a result | 6 | 6 | PASS | a formula on the Sheet |
 
-Offline tests cannot calculate Google's formulas, only show where they point. That is why layers 2 and 3 exist.
+## Result
 
-## Try it yourself
+**What it does**
 
+- **Combines six region tabs into one master list** (`All Deals`), tags each firm New or Existing, matches names typed in different styles to one firm, leaves out deals entered twice, sorts by close probability, and links every row back to its source. It updates by itself a few seconds after an edit.
+- **Keeps notes with their deal.** A note typed beside a deal is saved by deal ID, so it follows the deal when the list re-sorts.
+- **Finds data problems** (a missing owner, an impossible date, a won deal that is not at 100%) and lists them on `Issues`, with a message saying what was done.
+- **Sales results**: pipeline by region, won deals, contracts ending soon, results by salesperson and month against target, a ranking for any month, a ranking of new-account wins, and won value by product.
+- **Customers**: every firm on one tab with its spend history and a **white space** flag (a firm that spent before and has nothing won or open now), a one-firm view with its deals and contacts, and parent firms rolled up with their subsidiaries.
+- **Week on week**: what was added, removed, closed, or changed in value or probability since last week, by region.
+- **Lead routing**: a lead arrives as JSON (structured text). Its phone number is cut down to digits, the calling code gives the market and owner, and anything the table cannot place is marked for a person to review, with the reason.
+
+**A tour of the 36 tabs**
+
+| Group | Tabs |
+|---|---|
+| Start | `Start Here` (key figures, bar charts and a link to every tab), `Config` |
+| Deal entry | six region tabs, one per region |
+| Deal lists | `All Deals`, `Closed Won`, `Pipeline Summary`, `Renewals`, `Delivery Tracker` |
+| Performance | `Monthly Results`, `Monthly Leaderboard`, `New Client Ranking`, `Sales by Product`, `Weekly Comparison`, `Targets` |
+| Customers | `Accounts`, `Contacts`, `Spend History`, `Account Summary`, `Account View`, `Hierarchy` |
+| History and routing | `Last Week`, `Calling Codes`, `Lead Routing` |
+| Admin | `Admin Lists`, `Products`, `Salespeople`, `Name Map` |
+| Support | `Notes`, `Issues`, `Checks`, `Answer Key` |
+
+## How to run
+
+- **Look at it:** open the view-only link at the top. Start on `Start Here`.
 - **Set it up in your own Google account** in a few minutes: [`docs/setup-steps.md`](docs/setup-steps.md).
 - **Use it**: [`docs/user-guide.md`](docs/user-guide.md), one page.
 - **Add a region without changing any code**: [`docs/add-a-region.md`](docs/add-a-region.md).
+- **Run the offline tests** (needs Node.js and Python):
+  ```
+  node tests/test_setup.js
+  node tests/test_engine.js
+  python tests/check_extra_data.py
+  python tests/expected_reports.py
+  ```
 
-## What this demo is not
-
-- It is **smaller than a real working board**. It shows the ideas on invented data: combining many tables, one engine driven by settings, formula-first reports, and checks that prove the totals.
-- It has **no login, no permissions model and no audit log**. Anyone who can edit the Sheet can edit everything.
-- A **view-only visitor cannot change a drop-down or edit a deal**, so they see the finished reports but not the live updating. [[ADD: link to a short screen recording of the live updating, or delete this sentence]]
-- Google limits a trigger (a script Google starts by itself after an edit) to 30 seconds. The engine is built to stay well inside that limit, and it rebuilds the report formulas only when you choose **Refresh now**.
-
-## How it was built
-
-This project was designed by Danh Nguyen and written with the help of **Claude**, an AI assistant made by Anthropic. Danh decided what to build and reviewed the results; Claude wrote most of the code, the data generator and the tests under that direction. Every report was checked against values worked out separately from the data files.
-
-## What is in this repository
+What is in this repository:
 
 | Folder or file | What it holds |
 |---|---|
@@ -120,3 +161,24 @@ This project was designed by Danh Nguyen and written with the help of **Claude**
 | `tests/` | Offline tests, and the independent expected values |
 | `tools/` | The script that packs the data into the setup file, and a pre-publish scan |
 | `docs/` | Setup steps, user guide, how to add a region, the diagram |
+
+## Limits
+
+- It is **smaller than a real working board**. It shows the ideas on invented data: combining many tables, one engine driven by settings, formula-first reports, and checks that prove the totals.
+- It has **no login, no permissions model and no audit log**. Anyone who can edit the Sheet can edit everything.
+- A **view-only visitor cannot change a drop-down or edit a deal**, so they see the finished reports but not the live updating.
+- Google limits a trigger (a script Google starts by itself after an edit) to 30 seconds. The engine is built to stay well inside that limit, and it rebuilds the report formulas only when you choose **Refresh now**.
+- Edits made by another script or program start no trigger. For those, choose **Refresh now**.
+- The 27 checks were read from the live Sheet. The **Set up demo** menu command (which rebuilds every tab from the made-up data) was not proven end to end inside Google. The demo Sheet was finished with the setup code plus a few changes made by hand, so a fresh copy may differ in small ways, such as column widths.
+
+## AI statement
+
+I directed an AI assistant, supplied the logic, tested the output and validated it against the source data.
+
+In plain terms:
+
+- The assistant is **Claude**, made by Anthropic. It wrote the Apps Script code, the data generator and the tests, working from my instructions.
+- I do not write code. I decided what to build and what the demo should show. I supplied the rules and the logic the board follows. I approved the plan and the list of tabs.
+- I arranged the order of the tabs myself, and I required that the board update by itself, not from a refresh button.
+- I ran the setup in my own Google account, checked the results, and reported what worked and what did not.
+- Every report was checked against values worked out separately from the data files (see Checks).
