@@ -1,6 +1,6 @@
 # Sales deal board (demo)
 
-> **Illustrative data.** Every name, company, person and number in this project is made up. Nothing here comes from a real business. This is a small demonstration, not a production system.
+> **Illustrative data.** Every name, company, person and number in this project is made up. No real business data is used. This is a small demonstration, not a production system.
 
 A sales deal board built in **Google Sheets and Apps Script** (Google's scripting language for Sheets). Six regional teams type their deals on their own tabs. The board combines them into one live list, cleans it, ranks it, and feeds a set of reports that anyone can read.
 
@@ -74,9 +74,9 @@ What was verified, and how:
 | Expected report values | `python tests/expected_reports.py` works out every report again from the CSV files, with no code shared with the script | all its own checks pass |
 | Live values against the expected ones | Values that Google Sheets calculated in the demo Sheet were read back and compared with the expected values (2 December 2026) | every report table matched, and the account view matched for three firms |
 | The `Checks` tab in the live Sheet | Opened and read (6 December 2026) | 27 of 27 PASS, 0 FAIL |
-| Opening the Sheet without signing in | Every tab was requested as a stranger (6 December 2026) | all 36 tabs open, and each shows "Illustrative data" in cell A1 |
+| Opening the Sheet without signing in | Every tab was requested as a stranger (7 December 2026) | all 36 tabs open, each shows "Illustrative data" in cell A1, no formula error text was found, and `Checks` shows 27 PASS |
 | The data generator repeats | Run again | the same files came out |
-| Pre-publish scan | `python tools/prepublish_scan.py --history` | see the scan note at the end of this table |
+| Pre-publish scan (secrets, emails, leftover placeholders, links) | `python tools/prepublish_scan.py` (7 December 2026) | 7 of 7 passed |
 
 Offline tests cannot calculate Google's formulas, only show where they point. That is why the expected values and the live comparison exist.
 
