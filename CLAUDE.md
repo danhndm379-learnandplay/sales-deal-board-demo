@@ -16,7 +16,7 @@ The repo stays PRIVATE until Danh says it goes public.
 ## Status (2026-12-06)
 
 All of it is built. The offline tests pass, and the report values were read back from the demo Sheet and matched `tests/expected_reports.py` (every table, and the account view for three firms). The README follows the shared heading order and holds the demo link. The Sheet is view-only, and its 36 tabs are the agreed list. Still to do before the repo goes public:
-- Danh describes which parts he did himself, and the README AI statement is rewritten to say exactly that;
+- Danh reads the README AI statement (rewritten from his own answers on 2026-12-07) and confirms it;
 - publish from a clean Git history (back it up first, and ask before any force push);
 - run `python tools/prepublish_scan.py --history` again after that, and fix anything it finds;
 - open the view-only link while signed out and check every tab;

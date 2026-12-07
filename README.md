@@ -175,10 +175,10 @@ What is in this repository:
 
 I directed an AI assistant, supplied the logic, tested the output and validated it against the source data.
 
-In plain terms:
+I own this project. I had created a deal board before, working with an earlier generation of AI tools, and I used that experience to direct this demo. The assistant used here is **Claude**, made by Anthropic. I did not write the code myself.
 
-- The assistant is **Claude**, made by Anthropic. It wrote the Apps Script code, the data generator and the tests, working from my instructions.
-- I do not write code. I decided what to build and what the demo should show. I supplied the rules and the logic the board follows. I approved the plan and the list of tabs.
-- I arranged the order of the tabs myself, and I required that the board update by itself, not from a refresh button.
-- I ran the setup in my own Google account, checked the results, and reported what worked and what did not.
-- Every report was checked against values worked out separately from the data files (see Checks).
+| Who | Which parts |
+|---|---|
+| **Me** | Chose the project. Approved the list of tabs and set their order. Decided that the board must update by itself. Ran the setup in my Google account, looked at the Sheet and said what to fix or keep. Created the view-only link. Set the rules (made-up data, private first). Gave the go-ahead before code was sent to Google. |
+| **Both of us** | What the board must do. What counts as a data problem and what to do about it. Which reports and checks to build. The lead routing idea. What to leave out. Creating the Sheet and sending the code to Google. Reading the reports to see whether the numbers make sense. |
+| **Claude, which I approved or checked** | The made-up names and data. The design: settings in a `Config` tab, formulas for reports and script for combining, and automatic updating. The Apps Script code. The test code (I tested too). The second calculator that re-checks the reports, and the comparison with the Sheet. This README, the guides, the diagram and the safety scan. |
