@@ -175,7 +175,7 @@ What is in this repository:
 
 I directed an AI assistant, supplied the logic, tested the output and validated it against the source data.
 
-I own this project. I had created a deal board before, working with an earlier generation of AI tools, and I used that experience to direct this demo. The assistant used here is **Claude**, made by Anthropic. I did not write the code myself.
+I own this project. I had created a deal board before, working with an earlier generation of AI tools, and I used that experience to direct this demo. The assistant used here is **Claude**, made by Anthropic.
 
 | Who | Which parts |
 |---|---|
